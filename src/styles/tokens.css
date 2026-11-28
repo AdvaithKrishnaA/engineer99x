@@ -1,0 +1,104 @@
+/* Only the Latin subsets are shipped. `block` holds text back for the moment it
+   takes the preloaded files to arrive, instead of drawing a fallback and swapping. */
+@font-face {
+  font-family: 'Bricolage Grotesque Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 200 800;
+  src: url('../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 800;
+  src: url('../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+/*
+ * Design tokens. Everything below draws from this list.
+ *
+ * Colour is a small, loud set, each with a job (the 3D scene uses the same
+ * values, see src/view/palette.ts):
+ *   paper and ink   the ground and the line
+ *   blue            information: tips, day progress, the title mark, focus
+ *   lilac           the main button on every screen, and anything the PM does
+ *   orange          action and attention: NO, highlights, loud messages
+ *   green           the team, and anything that went well
+ *   coral           burnout, and anything that hurt
+ */
+:root {
+  /* Colour */
+  --ink: #0e0e10;
+  --paper: #f7f6f2;
+  --surface: #ffffff;
+  --muted: #55555f;
+  --blue: #4b5bff;
+  --lilac: #c08cf7;
+  --lilac-deep: #8f5fe8;
+  --lilac-ink: #6a36cf; /* lilac dark enough for text on white */
+  --lilac-soft: #efe2ff;
+  --orange: #f2561d;
+  --green: #0a3f2f;
+  --green-mid: #14664e;
+  --green-light: #46b98a;
+  --green-soft: #dcf3e8;
+  --mint: #9be7c4;
+  --coral: #ff6b5e;
+  --coral-ink: #c4301c; /* dark enough for white text, and for text on white */
+  --coral-soft: #ffe1dc;
+  --disabled: #e6e4dc;
+  --disabled-ink: #5d5d68;
+  --scrim: rgb(14 14 16 / 0.62);
+
+  /* Roles, so components never name a raw colour */
+  --note: var(--orange);
+  --note-ink: var(--ink);
+  --good: var(--green);
+  --good-soft: var(--green-soft);
+  --bad: var(--coral-ink);
+  --bad-fill: var(--coral);
+  --bad-soft: var(--coral-soft);
+  --calm-soft: var(--lilac-soft);
+  --focus: var(--blue);
+
+  /* Type */
+  --display: 'Bricolage Grotesque Variable', 'Arial Narrow', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --t-xs: 11px; /* labels: mono, uppercase, tracked */
+  --t-sm: 13px;
+  --t-md: 15px;
+  --t-lg: 18px;
+  --t-xl: 22px;
+  --t-2xl: 32px;
+  --t-3xl: 44px;
+
+  /* Shape */
+  --line: 2px;
+  --line-bold: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+  /* A solid edge, plus a soft shadow on the ground beneath it. */
+  --lift-sm: 0 4px 0 var(--ink), 0 12px 14px -8px rgb(14 14 16 / 0.35);
+  --lift-lg: 0 6px 0 var(--ink), 0 22px 28px -12px rgb(14 14 16 / 0.4);
+  /* Dotted rules and dot grids, the motif the floor of the office shares. */
+  --dots: radial-gradient(circle, currentColor 38%, transparent 42%);
+
+  /* Space */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --tap: 44px; /* smallest comfortable touch target */
+
+  /* Screen edges, clear of notches and home bars */
+  --pad-x: max(var(--s3), env(safe-area-inset-left, 0px));
+  --pad-r: max(var(--s3), env(safe-area-inset-right, 0px));
+  --pad-t: max(var(--s3), env(safe-area-inset-top, 0px));
+  --pad-b: max(var(--s4), env(safe-area-inset-bottom, 0px));
+}

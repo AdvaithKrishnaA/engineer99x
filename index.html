@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E0E10" />
+    <meta name="color-scheme" content="light" />
+    <title>Engineer 99x</title>
+    <meta name="description" content="A cartoon lane runner about one working week. Carry your tasks to Friday, swap to the PM, and say no." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234b5bff'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='15' fill='%23ffffff'%3E99%3C/text%3E%3C/svg%3E" />
+    <!-- Fonts and styles are fetched before first paint, so the page never shows
+         unstyled or re-flows when they arrive. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" />
+    <link rel="stylesheet" href="/src/styles/index.css" />
+  </head>
+  <body>
+    <canvas id="scene" role="img" aria-label="The game: a team running down an office corridor"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="flash" aria-hidden="true"></div>
+
+    <div id="hud" hidden>
+      <!-- Top line: the two bars, then pause (mute sits in the corner beside it). -->
+      <div class="top">
+        <div class="gauge">
+          <div class="meter" id="dayMeter" role="progressbar" aria-label="Day progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progress"></i></div>
+          <span class="row"><span class="label"><span id="dayLabel">Monday</span><span class="time" id="dayTime"> · 0:00</span></span><span class="week" id="week" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+        </div>
+        <div class="gauge">
+          <div class="meter burn" id="burnMeter" role="progressbar" aria-label="Burnout" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="burn"></i></div>
+          <span class="label">Burnout</span>
+        </div>
+        <button type="button" id="pause" class="icon" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+        </button>
+      </div>
+      <!-- Second line: the score, then two chips that wear their button's colour:
+           who is in front on the SWAP side, the task count on the NO side. -->
+      <div class="side">
+        <div class="chip score"><span>score</span><b id="score">0</b><i id="combo" hidden>x2</i></div>
+        <div class="chip lead" id="leadChip"><span>in front</span><b id="lead">Engineer</b></div>
+        <div class="chip tasks" id="tasksChip"><span>tasks</span><b id="taskCount">3</b></div>
+      </div>
+      <!-- Tips and toasts share one stacked column in the sky, so they never overlap. -->
+      <div id="sky">
+        <div id="tip" role="status" hidden></div>
+        <div id="toasts" aria-live="polite"></div>
+      </div>
+      <div id="dayCard" class="card" role="status" hidden>
+        <p class="eyebrow" id="dayDone"></p>
+        <h2 id="dayName">Tuesday</h2>
+        <p class="title" id="dayTitle">Design review</p>
+        <p class="quote" id="dayQuote"></p>
+        <div class="intro" id="dayIntro" hidden>
+          <img id="introArt" alt="" />
+          <div>
+            <p class="eyebrow" id="introLabel"></p>
+            <h3 id="introName"></h3>
+            <p id="introDoes"></p>
+            <p class="quote" id="introSays"></p>
+          </div>
+        </div>
+        <p class="brief" id="dayBrief"></p>
+      </div>
+      <div id="ask" role="status" hidden><b id="askSays">One small ask!</b><span id="askHow">Say no before it lands</span></div>
+      <!-- The two thumb buttons share one layout: indicator, word, key. -->
+      <button type="button" id="swap" class="pad swap" aria-label="Swap who leads">
+        <span class="pad-top"><svg viewBox="0 0 26 16" aria-hidden="true"><path d="M3 5h18l-3-3M23 11H5l3 3" /></svg></span>
+        <b>SWAP</b>
+        <kbd>Shift</kbd>
+      </button>
+      <button type="button" id="no" class="pad no" aria-label="Say no">
+        <span class="pad-top"><i></i><i></i><i></i></span>
+        <b>NO</b>
+        <kbd>Enter</kbd>
+      </button>
+    </div>
+
+    <div id="overlay">
+      <section id="title" class="sheet card" role="dialog" aria-modal="true" aria-labelledby="gameName">
+        <div class="sheet-top">
+          <p class="eyebrow">Build 0.4</p>
+          <button type="button" class="link" id="howSkip" hidden>Skip to the end</button>
+        </div>
+        <h1 id="gameName">Engineer <mark>99x</mark></h1>
+        <!-- First: just the name, a line, and Play. -->
+        <div id="splash" class="splash">
+          <p class="tagline">Be the 100x engineer. It takes a team.</p>
+          <div class="activity" id="activity" aria-hidden="true"></div>
+          <div class="actions">
+            <button type="button" id="howOpen" hidden>How to play</button>
+            <button type="button" class="primary" id="playBtn" disabled>Loading the office…</button>
+          </div>
+        </div>
+        <!-- Then: how to play, one picture at a time. -->
+        <div id="steps" class="steps" hidden>
+          <div class="how">
+            <h2 id="howTitle"></h2>
+            <div class="tiles" id="howTiles"></div>
+            <div class="dots" id="howDots"></div>
+          </div>
+          <div class="actions">
+            <button type="button" id="howBack">Back</button>
+            <button type="button" class="primary" id="howNext">Next</button>
+            <button type="button" id="startBtn" disabled>Start</button>
+          </div>
+        </div>
+      </section>
+      <!-- The best run sits in its own small card, outside the main one. -->
+      <aside id="bestBox" class="card mini" hidden><span>Best run</span><b id="best"></b></aside>
+
+      <section id="paused" class="sheet card small" role="dialog" aria-modal="true" aria-labelledby="pausedName" hidden>
+        <h2 id="pausedName">Paused</h2>
+        <div class="actions">
+          <button type="button" data-act="start">Start over</button>
+          <button type="button" class="primary" data-act="resume">Resume</button>
+        </div>
+      </section>
+
+      <section id="end" class="sheet card small end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
+        <div class="sheet-top">
+          <p class="eyebrow" id="endVer"></p>
+          <!-- The week at a glance: days done, and the one that went wrong. -->
+          <div class="days" id="endDays" role="img"><i>M</i><i>T</i><i>W</i><i>T</i><i>F</i></div>
+        </div>
+        <h2 id="endTitle">Shipped</h2>
+        <div class="scorebox">
+          <img id="endArt" alt="" />
+          <p><span>Score</span><b id="endScore">0</b><em id="endBest"></em></p>
+        </div>
+        <ul class="stats" id="endStats"></ul>
+        <p class="extras" id="endExtras"></p>
+        <div class="actions">
+          <button type="button" data-act="start">Start over</button>
+          <button type="button" class="primary" data-act="next" id="endNext">Next week</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Always on screen, in every state of the game. -->
+    <button type="button" id="mute" class="icon" aria-label="Mute sound" aria-pressed="false">
+      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="solid" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" /></svg>
+      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="solid" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
+    </button>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

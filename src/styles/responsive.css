@@ -1,0 +1,156 @@
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 560px) {
+  .sheet {
+    padding: var(--s4);
+    gap: var(--s3);
+  }
+  /* Three buttons on one row, so the row is the same height on every step. */
+  .steps .actions {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+  }
+  .steps .actions button {
+    padding-inline: var(--s4);
+  }
+  .tile {
+    grid-template-rows: 96px 26px 2.6em;
+  }
+  .tile .cap {
+    font-size: var(--t-sm);
+  }
+  .tiles {
+    gap: var(--s1);
+  }
+  .tile {
+    padding: var(--s1) var(--s1) var(--s2);
+  }
+  .bigword.no {
+    width: 70px;
+    height: 70px;
+    font-size: var(--t-xl);
+  }
+  /* The same two lines as on a laptop. The score drops its label. */
+  .chip.score span {
+    display: none;
+  }
+  .scorebox {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .scorebox img {
+    width: 84px;
+    height: 84px;
+  }
+  .stats {
+    gap: var(--s1);
+  }
+  .stats img {
+    height: 52px;
+  }
+  .extras q {
+    margin-left: 0;
+  }
+  /* Both buttons on one row. */
+  .end .actions {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+  }
+  .end .actions button {
+    font-size: var(--t-sm);
+    padding-inline: var(--s3);
+    white-space: nowrap;
+  }
+  #tip {
+    font-size: var(--t-md);
+  }
+  #dayCard {
+    padding: var(--s3) var(--s4) var(--s4);
+  }
+  #dayCard h2 {
+    font-size: var(--t-2xl);
+  }
+  .intro {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .intro img {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* ---------- short screens: a phone held sideways ---------- */
+
+@media (max-height: 520px) {
+  .pad {
+    width: 80px;
+    height: 80px;
+  }
+  .pad b {
+    font-size: var(--t-xl);
+  }
+  #dayCard {
+    top: calc(var(--pad-t) + var(--tap) + var(--s2));
+    padding: var(--s3) var(--s4);
+    gap: var(--s1);
+  }
+  #dayCard h2 {
+    font-size: var(--t-2xl);
+  }
+  #dayCard .quote,
+  .intro .quote {
+    display: none;
+  }
+  .intro {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .intro img {
+    width: 56px;
+    height: 56px;
+  }
+  .tile {
+    grid-template-rows: 84px 24px 2.4em;
+  }
+  h1 {
+    font-size: var(--t-3xl);
+  }
+  .sheet {
+    padding: var(--s4);
+    gap: var(--s2);
+  }
+  .end h2 {
+    font-size: var(--t-2xl);
+  }
+  .scorebox {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .scorebox img {
+    width: 64px;
+    height: 64px;
+  }
+  .scorebox b {
+    font-size: 40px;
+  }
+  .stats img {
+    height: 36px;
+  }
+  .stats span,
+  .extras {
+    display: none;
+  }
+}
+
+/* ---------- for anyone who has asked for less motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* Toasts still need their time on screen. */
+  .toast {
+    animation: none;
+  }
+}

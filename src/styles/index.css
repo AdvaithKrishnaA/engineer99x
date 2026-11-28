@@ -1,0 +1,16 @@
+/*
+ * The interface, in the order the cascade needs:
+ *
+ *   tokens      fonts and the design tokens everything else draws from
+ *   base        reset, type, cards, the canvas, icon buttons
+ *   hud         what is on screen while playing
+ *   screens     the title sheet, the guide, pause, and shared sheet parts
+ *   end         the end-of-run summary
+ *   responsive  narrow screens, short screens, reduced motion (last, so it wins)
+ */
+@import './tokens.css';
+@import './base.css';
+@import './hud.css';
+@import './screens.css';
+@import './end.css';
+@import './responsive.css';

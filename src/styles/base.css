@@ -1,0 +1,197 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: var(--t-md);
+  line-height: 1.4;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* One focus ring for every control. */
+:focus-visible {
+  outline: var(--line-bold) solid var(--focus);
+  outline-offset: 3px;
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--surface);
+  color: var(--ink);
+  border: var(--line) solid var(--ink);
+  border-bottom-width: var(--line-bold);
+  border-radius: var(--r-sm);
+  padding: 0 var(--s2);
+  white-space: nowrap;
+}
+
+/* Small mono labels: the same treatment wherever they appear. */
+.eyebrow,
+.label,
+.chip span,
+#ask span,
+.mini span {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.eyebrow {
+  color: var(--muted);
+}
+
+.quote {
+  font-style: italic;
+}
+
+/* A raised paper card: the title sheet, the day card, the best-run box. */
+.card {
+  background: var(--paper);
+  border: var(--line-bold) solid var(--ink);
+  border-radius: var(--r-lg);
+  box-shadow: var(--lift-lg);
+}
+
+/* ---------- the scene ---------- */
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  /* Fades in once its first frame is drawn, rather than popping in. */
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+
+.ready #scene {
+  opacity: 1;
+}
+
+/* Darkened corners, as a lens would give. */
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 50%, rgb(10 12 28 / 0.5) 130%);
+}
+
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, var(--bad-fill) 130%);
+}
+
+#flash.hit {
+  animation: flash 0.45s ease-out;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.9;
+  }
+}
+
+/* ---------- icon buttons: pause and mute ---------- */
+
+.icon {
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--lift-sm);
+  pointer-events: auto;
+}
+
+.icon:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.icon svg,
+.pad svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon svg .solid {
+  fill: currentColor;
+}
+
+#mute {
+  position: fixed;
+  top: var(--pad-t);
+  right: var(--pad-r);
+  z-index: 5;
+}
+
+#mute .off,
+#mute[aria-pressed='true'] .on {
+  display: none;
+}
+
+#mute[aria-pressed='true'] .off {
+  display: block;
+}
+
+#mute[aria-pressed='true'] {
+  background: var(--disabled);
+}

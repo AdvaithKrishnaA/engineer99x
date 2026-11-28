@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "engineer-99x",
+  "compatibility_date": "2026-07-09",
+  // Static assets only. There is deliberately no "main" entry: with no Worker
+  // script, requests are served by Cloudflare's asset layer and cost zero
+  // Worker requests. Do not add a Worker, run_worker_first, or server routes.
+  "assets": {
+    "directory": "./dist"
+  }
+}

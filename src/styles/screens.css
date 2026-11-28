@@ -1,0 +1,380 @@
+/* ---------- screens ---------- */
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--s4);
+  /* Extra room at the top so nothing sits under the mute button. */
+  padding: calc(var(--pad-t) + var(--tap) + var(--s2)) var(--pad-r) var(--pad-b) var(--pad-x);
+  background: var(--scrim);
+  overflow-y: auto;
+}
+
+#overlay.off {
+  display: none;
+}
+
+/* While the day card is up it has the screen to itself. */
+#hud:has(#dayCard:not([hidden])) .side {
+  visibility: hidden;
+}
+
+/* A menu is open: in-game cards and messages step aside rather than show through it. */
+.menu #dayCard,
+.menu #sky,
+.menu #ask {
+  visibility: hidden;
+}
+
+.sheet {
+  width: min(100%, 560px);
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.sheet.small {
+  width: min(100%, 440px);
+}
+
+h1 {
+  font-size: clamp(44px, 12vw, 72px);
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+h2 {
+  font-size: var(--t-3xl);
+}
+
+h1 mark {
+  background: var(--blue);
+  color: var(--surface);
+  padding: 0 0.12em;
+  border-radius: var(--r-sm);
+  display: inline-block;
+  transform: rotate(-2.5deg);
+}
+
+.sheet-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 24px;
+}
+
+/* Deliberately quiet and out of the way: skipping should be a choice, not a slip. */
+.link {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: var(--s2) 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The best run: its own small card, outside the main one. */
+.card.mini {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
+  border-width: var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--lift-sm);
+  color: var(--ink);
+}
+
+.card.mini span {
+  color: var(--muted);
+}
+
+.card.mini b {
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A contribution graph: five rows for five working days, in shades of green.
+   The squares are sized to fill the width exactly (see src/ui/activity.ts). */
+.activity {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 36), 1fr);
+  gap: 3px;
+}
+
+.activity i {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: rgb(14 14 16 / 0.08);
+}
+
+.activity .l1 {
+  background: var(--mint);
+}
+
+.activity .l2 {
+  background: var(--green-light);
+}
+
+.activity .l3 {
+  background: var(--green-mid);
+}
+
+.activity .l4 {
+  background: var(--green);
+}
+
+/* The opening: the name, one line, and Play. */
+.splash,
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.tagline {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(var(--t-lg), 4.4vw, var(--t-xl));
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+/* How to play: one picture-led step at a time. Every step has the same
+   three rows at the same heights, so the sheet never changes size between them. */
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.how h2 {
+  font-size: clamp(26px, 6vw, 32px);
+  line-height: 1.05;
+  /* Room for two lines, whether or not this step needs them. */
+  min-height: 2.1em;
+  display: flex;
+  align-items: flex-end;
+}
+
+.tiles {
+  display: flex;
+  gap: var(--s2);
+  align-items: stretch;
+}
+
+.tile {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+  padding: var(--s2) var(--s2) var(--s3);
+  display: grid;
+  /* picture, key, caption */
+  grid-template-rows: 156px 26px 2.4em;
+  justify-items: center;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.tile.good {
+  background: var(--good-soft);
+}
+
+.tile.bad {
+  background: var(--bad-soft);
+}
+
+.tile .stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.tile .stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.tile .stage.pair img {
+  max-width: 58%;
+}
+
+.tile .stage.pair img:last-child {
+  max-width: 44%;
+  align-self: flex-end;
+}
+
+.tile kbd {
+  font-size: var(--t-sm);
+}
+
+.tile .cap {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--t-md);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.bigword {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 54px;
+  line-height: 1;
+}
+
+/* A copy of the real NO button, so the picture matches the control. */
+.bigword.no {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: var(--orange);
+  border: var(--line-bold) solid var(--ink);
+  box-shadow: var(--lift-sm);
+  display: grid;
+  place-items: center;
+  font-size: var(--t-2xl);
+}
+
+.stage:has(.guide-pips) {
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.guide-pips,
+.guide-week {
+  display: flex;
+  gap: var(--s1);
+}
+
+.guide-pips i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.guide-week i {
+  width: 30px;
+  height: 38px;
+  border-radius: var(--r-sm);
+  border: var(--line) solid var(--ink);
+  background: var(--blue);
+  color: var(--surface);
+  display: grid;
+  place-items: center;
+  font: 800 var(--t-md) var(--display);
+}
+
+.guide-bar {
+  width: 86%;
+  height: 20px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.guide-bar i {
+  display: block;
+  width: 82%;
+  height: 100%;
+  background: var(--bad-fill);
+}
+
+/* Step dots: small to look at, comfortable to press. */
+.dots {
+  display: flex;
+  justify-content: center;
+}
+
+.dots button {
+  width: 28px;
+  height: 28px;
+  padding: 7px;
+  border: 0;
+  background: none;
+}
+
+.dots button::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: var(--line) solid var(--ink);
+  background: var(--surface);
+}
+
+.dots button.on::before {
+  background: var(--ink);
+}
+
+/* Buttons at the foot of a sheet: right-aligned, the main one last.
+   Chunky pills with a solid edge underneath; the main action is lilac. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s3);
+  padding-bottom: var(--s1);
+}
+
+.actions button {
+  min-height: var(--tap);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--t-md);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: var(--s2) var(--s5);
+  border-radius: var(--r-pill);
+  border: var(--line-bold) solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+}
+
+.actions button.primary {
+  border-color: var(--lilac-deep);
+  color: var(--lilac-ink);
+  box-shadow: 0 5px 0 var(--lilac-deep);
+}
+
+.actions button:disabled {
+  background: var(--disabled);
+  border-color: var(--disabled-ink);
+  color: var(--disabled-ink);
+  box-shadow: 0 5px 0 var(--disabled-ink);
+  cursor: progress;
+}
+
+.actions button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.actions button.primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--lilac-deep);
+}
