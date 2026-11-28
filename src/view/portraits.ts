@@ -99,7 +99,7 @@ export function takePortraits(renderer: THREE.WebGLRenderer): Record<string, str
     vp: shoot(riderShot(makeVP()), -1, 0.6),
     ceo: shoot(riderShot(makeCEO()), -1, 0.6),
     bug: shoot(makeProp('bug', 1).obj, 1, 0.6),
-    meeting: shoot(makeProp('meeting', 2).obj, 1, 0.4),
+    meeting: shoot(makeProp('meeting', 2).obj, 1, 0.4, 0.74),
     chair: shoot(makeProp('chair', 3).obj, 1, 0.7),
     invite: shoot(makeProp('invite', 4).obj, 1, 0.3),
     crate: shoot(makeProp('crate', 5).obj, 1, 0.6),
