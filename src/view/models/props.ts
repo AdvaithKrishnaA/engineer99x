@@ -111,17 +111,10 @@ function makeMeeting(seed: number): Prop {
   // A standing table with a laptop and a cup: the reason nobody can leave.
   const table = group([part(geo.cyl(0.36, 0.36, 0.04, 20), mat(PALETTE.wood), 0, 1.02, 0), part(geo.cyl(0.04, 0.04, 1.0), mat(0x1c1c22), 0, 0.5, 0), part(geo.cyl(0.24, 0.26, 0.04, 20), mat(0x1c1c22), 0, 0.02, 0)])
   table.add(part(geo.box(0.26, 0.015, 0.18), mat(0x1c1c22), 0.05, 1.05, 0), part(geo.cyl(0.035, 0.03, 0.08), mat(0xf7f1e3), -0.18, 1.08, 0.1))
-  const card = inviteCard()
-  card.position.y = 2.5
-  g.add(table, card)
-  return prop(g, {
-    rigs,
-    pieces: [card, table],
-    tick: (t) => {
-      card.rotation.y = t * 2.4 + seed
-      card.position.y = 2.5 + Math.sin(t * 3 + seed) * 0.07
-    },
-  })
+  // No calendar card above them: that sign belongs to invites, which are slid
+  // under. A standup is just the people and their table.
+  g.add(table)
+  return prop(g, { rigs, pieces: [table] })
 }
 
 function makeInvite(seed: number): Prop {

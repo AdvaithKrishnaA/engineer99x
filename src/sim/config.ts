@@ -127,7 +127,7 @@ export interface DayRules {
 /** The week. Each day leans on different obstacles, so each one plays differently. */
 export const DAYS: DayRules[] = [
   { name: 'Monday', title: 'Kickoff', quote: "It's just a small feature.", brief: 'Chairs, invites and the first asks.', mix: { bug: 2, meeting: 2, chair: 3, invite: 3, crate: 0 }, moverBoost: 0.6, askPace: 1, burnoutDecay: 1 },
-  { name: 'Tuesday', title: 'Design review', quote: 'Can we make it pop?', brief: 'Standups and invites everywhere. Lead with the PM.', mix: { bug: 1, meeting: 5, chair: 2, invite: 4, crate: 1 }, moverBoost: 0.8, askPace: 1, burnoutDecay: 1 },
+  { name: 'Tuesday', title: 'Design review', quote: 'Can we make it pop?', brief: 'Standups everywhere: lead with the PM. Invites still need a slide.', mix: { bug: 1, meeting: 5, chair: 2, invite: 4, crate: 1 }, moverBoost: 0.8, askPace: 1, burnoutDecay: 1 },
   { name: 'Wednesday', title: 'Build', quote: 'It works on my machine.', brief: 'Bugs and tech debt, and the bugs scuttle. Lead with the Engineer.', mix: { bug: 6, meeting: 1, chair: 1, invite: 1, crate: 3 }, moverBoost: 1.6, askPace: 1, burnoutDecay: 1 },
   { name: 'Thursday', title: 'Crunch', quote: "We're so close.", brief: 'Asks come faster and burnout fades slower.', mix: { bug: 3, meeting: 3, chair: 2, invite: 2, crate: 1 }, moverBoost: 1, askPace: 0.72, burnoutDecay: 0.45 },
   { name: 'Friday', title: 'Ship', quote: 'Never deploy on a Friday.', brief: 'Everything at once. Get the stack to five o\'clock.', mix: { bug: 3, meeting: 3, chair: 2, invite: 2, crate: 3 }, moverBoost: 1.3, askPace: 0.62, burnoutDecay: 0.8 },
