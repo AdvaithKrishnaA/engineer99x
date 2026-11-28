@@ -67,8 +67,9 @@ Useful while developing, as URL parameters:
 
 - `?bot` lets an autopilot play, so you can watch a whole week.
 - `?seed=7` replays one exact run. The game is deterministic from its seed.
-- `?debug` exposes the live game state as `window.__e99` in a production build
-  (it is always there in dev).
+- `?debug` exposes the live game as `window.__e99` in a production build (it is
+  always there in dev): `state`, `send(command)`, `sound` and `view`. For memory,
+  `__e99.view.renderer.info.memory` should stay flat while playing.
 
 ## How the code is organised
 
@@ -103,13 +104,17 @@ tests/             rules, the stack, the team, and whole simulated weeks
 storyboard/        the original storyboard and the Python that draws it
 ```
 
-Three things worth knowing before changing anything:
+Four things worth knowing before changing anything:
 
 - **Tuning lives in one file.** `src/sim/config.ts` holds every number: speeds,
   burnout costs, how often asks arrive, what each day is made of.
 - **The sim is deterministic.** It steps at a fixed 1/120 s from a seeded random
   generator, which is what makes the tests and `?seed` possible. Balance is checked
   by having the bot play many weeks (`tests/week.test.ts`).
+- **Obstacles share everything they can.** Hundreds come and go in a week, so
+  their geometry, textures and unchanging materials are made once (`geo` and
+  `once` in `src/view/kit.ts`). A material one obstacle animates by itself is
+  marked `own` and disposed of with it.
 - **Nothing is downloaded.** Characters, furniture, textures, the pictures in the
   instructions, the sound effects and the music are all generated in code.
 

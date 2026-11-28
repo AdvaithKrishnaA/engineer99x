@@ -105,6 +105,21 @@ export const geo = {
   /** The top of a sphere, for hair and domes. `cover` is how far down it reaches (0 to 1). */
   cap: (r: number, cover: number) => cached(`h${r},${cover}`, () => new THREE.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, Math.PI * cover)),
   torus: (r: number, tube: number, arc = Math.PI * 2) => cached(`t${r},${tube},${arc}`, () => new THREE.TorusGeometry(r, tube, 8, 22, arc)),
+  plane: (w: number, h: number) => cached(`q${w},${h}`, () => new THREE.PlaneGeometry(w, h)),
+  disc: (r: number, seg = 28) => cached(`d${r},${seg}`, () => new THREE.CircleGeometry(r, seg)),
+  ring: (inner: number, outer: number, seg = 48) => cached(`r${inner},${outer},${seg}`, () => new THREE.RingGeometry(inner, outer, seg)),
+  /** A cylinder with no ends, for shafts of light. */
+  tube: (top: number, bottom: number, h: number, seg = 28) => cached(`o${top},${bottom},${h},${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg, 1, true)),
+}
+
+/**
+ * Make something the first time it is asked for and hand back the same one
+ * after that. Obstacles come and go all game; anything they can share (a
+ * texture, a material that never changes) is made once instead of per obstacle.
+ */
+export function once<T>(make: () => T): () => T {
+  let made: T | undefined
+  return () => (made ??= make())
 }
 
 export function part(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
@@ -133,15 +148,17 @@ export function bake(src: THREE.Object3D, castShadow = true): THREE.Group {
   src.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
-    let g = m.geometry.clone()
-    if (g.index) g = g.toNonIndexed()
+    const g = m.geometry.clone()
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld))
     const list = byMaterial.get(m.material as THREE.Material) ?? []
     list.push(g)
     byMaterial.set(m.material as THREE.Material, list)
   })
   const out = new THREE.Group()
-  for (const [material, list] of byMaterial) {
+  for (const [material, parts] of byMaterial) {
+    // Kept indexed wherever every part is: corners are shared instead of repeated,
+    // which makes the merged mesh several times smaller for the same picture.
+    const list = parts.every((g) => g.index) ? parts : parts.map((g) => (g.index ? g.toNonIndexed() : g))
     const mesh = new THREE.Mesh(mergeGeometries(list), material)
     mesh.castShadow = castShadow
     mesh.receiveShadow = true
@@ -179,8 +196,23 @@ export function labelTexture(text: string, bg: string, fg: string, w = 256, h = 
   )
 }
 
-/** A speech bubble that always faces the camera. */
+const bubbles = new Map<string, THREE.CanvasTexture>()
+
+/**
+ * A speech bubble that always faces the camera. There are only a handful of
+ * lines, so each is drawn once and reused; the sprite's own material is the
+ * caller's to dispose of.
+ */
 export function bubble(text: string): THREE.Sprite {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(text), depthTest: false, transparent: true }))
+  s.scale.set(2.6, 0.65, 1)
+  s.renderOrder = 10
+  return s
+}
+
+function bubbleTexture(text: string): THREE.CanvasTexture {
+  const known = bubbles.get(text)
+  if (known) return known
   const w = 512
   const h = 128
   const tex = canvasTexture(
@@ -202,10 +234,8 @@ export function bubble(text: string): THREE.Sprite {
     },
     false,
   )
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }))
-  s.scale.set(2.6, 0.65, 1)
-  s.renderOrder = 10
-  return s
+  bubbles.set(text, tex)
+  return tex
 }
 
 /** A comic impact star. */

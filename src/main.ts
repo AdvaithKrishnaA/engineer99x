@@ -198,6 +198,8 @@ if (import.meta.env.DEV || params.has('debug')) {
       },
       sound,
       send: (c: Parameters<typeof command>[1]) => command(state, c),
+      /** The three.js side, for inspecting what the renderer is holding. */
+      view,
     },
   })
 }

@@ -26,6 +26,10 @@ changing how the game plays or looks.
 - Colours come from `src/view/palette.ts` and the tokens in
   `src/styles/tokens.css`; do not write raw colours in components.
 - All art and sound are made in code. Do not add downloaded assets.
+- Do not create geometry, textures or materials per obstacle: use `geo.*`, `mat()`
+  and `once()` from `src/view/kit.ts`. A material animated per instance is marked
+  `own` so the view disposes of it. Check `__e99.view.renderer.info.memory` stays
+  flat over a `?bot` run after touching `src/view/`.
 - Run `npm run check` (types and tests) before calling a change done, and look at
   the game in a browser for anything visual. `?bot` plays by itself, `?seed=7`
   replays a run.

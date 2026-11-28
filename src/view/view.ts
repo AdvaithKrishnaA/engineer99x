@@ -17,6 +17,8 @@ import { takePortraits } from './portraits'
 import { HIP, air, run, slide, stand, talk, type Pose, type Rig } from './rig'
 
 const LANE = CFG.laneWidth
+/** The most pixels the scene is ever drawn at: about a 13-inch laptop at double density, full screen. */
+const PIXEL_BUDGET = 5.6e6
 const FOLLOW_Z = 1.6
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -119,8 +121,11 @@ export class View {
   calm = false
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    // Phones skip bloom and tone mapping, which cost too much there. Everything
+    // else renders through an offscreen buffer that does its own anti-aliasing, so
+    // asking the canvas for it as well would only hold a second, unused set of samples.
+    const post = !window.matchMedia('(pointer: coarse)').matches
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
     // Neutral keeps hue and saturation, so orange stays orange and green stays green.
     // The filmic curve used before washed the palette out.
@@ -202,8 +207,12 @@ export class View {
 
     for (const k of ['vp', 'ceo'] as const) this.scene.add(this.riders[k].root, this.fliers[k])
 
-    if (!window.matchMedia('(pointer: coarse)').matches) {
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+    if (post) {
+      // This buffer is the largest thing the game holds, and every sample is a full
+      // copy of it. On a dense screen two samples per pixel smooth edges as well as
+      // four do on an ordinary one.
+      const samples = window.devicePixelRatio > 1.5 ? 2 : 4
+      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })
       this.composer = new EffectComposer(this.renderer, target)
       this.composer.addPass(new RenderPass(this.scene, this.camera))
       // Only light sources glow: lamps and screens are pushed well past white, and
@@ -235,6 +244,9 @@ export class View {
   resize(): void {
     const w = window.innerWidth
     const h = window.innerHeight
+    // Sharp on a laptop, but never more pixels than PIXEL_BUDGET: on a very large or
+    // very dense screen the buffers would otherwise run to hundreds of megabytes.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(PIXEL_BUDGET / (w * h))))
     this.renderer.setSize(w, h, false)
     this.composer?.setPixelRatio(this.renderer.getPixelRatio())
     this.composer?.setSize(w, h)
@@ -267,9 +279,26 @@ export class View {
     this.gesture = null
   }
 
+  /**
+   * Take an obstacle out of the scene and free what was its alone. Geometry and
+   * textures are shared between obstacles and stay; a material one obstacle
+   * animated by itself (marked `own`) goes with it.
+   */
   private drop(p: Live): void {
     this.scene.remove(p.model.obj)
-    if (p.say) this.scene.remove(p.say)
+    p.model.obj.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (material?.userData.own) material.dispose()
+    })
+    this.hush(p)
+  }
+
+  /** Take down an obstacle's speech bubble, if it has one up. */
+  private hush(p: Live): void {
+    if (!p.say) return
+    this.scene.remove(p.say)
+    p.say.material.dispose()
+    p.say = undefined
   }
 
   private stackTop(extra = 0): THREE.Vector3 {
@@ -376,10 +405,7 @@ export class View {
         if (p.say) {
           p.say.position.set(o.position.x, 3.1 + Math.sin(p.t * 9) * 0.05, o.position.z)
           p.say.scale.set(2.6, 0.65, 1).multiplyScalar(Math.min(1, p.t / 0.12))
-          if (p.t > 1.1) {
-            this.scene.remove(p.say)
-            p.say = undefined
-          }
+          if (p.t > 1.1) this.hush(p)
         }
         break
     }

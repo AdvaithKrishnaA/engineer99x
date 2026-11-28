@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Kind } from '../../sim/types'
-import { canvasTexture, geo, group, labelTexture, mat, metal, outline, part, wood } from '../kit'
+import { canvasTexture, geo, group, labelTexture, mat, metal, once, outline, part, wood } from '../kit'
 import { PALETTE } from '../palette'
 import { Rig } from '../rig'
 import { coworker } from './people'
@@ -65,28 +65,33 @@ function makeBug(): Prop {
   })
 }
 
+const inviteFace = once(
+  () =>
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(
+        128,
+        112,
+        (ctx) => {
+          ctx.fillStyle = '#fff'
+          ctx.fillRect(0, 0, 128, 112)
+          ctx.fillStyle = '#f2561d'
+          ctx.fillRect(0, 0, 128, 30)
+          ctx.fillStyle = '#fff'
+          ctx.font = '800 20px system-ui'
+          ctx.fillText('SYNC', 10, 22)
+          for (let r = 0; r < 3; r++)
+            for (let c = 0; c < 5; c++) {
+              ctx.fillStyle = r === 1 && c === 2 ? '#f2561d' : '#C9C9CF'
+              ctx.fillRect(12 + c * 22, 42 + r * 22, 14, 14)
+            }
+        },
+        false,
+      ),
+    }),
+)
+
 function inviteCard(): THREE.Group {
-  const face = new THREE.MeshBasicMaterial({
-    map: canvasTexture(
-      128,
-      112,
-      (ctx) => {
-        ctx.fillStyle = '#fff'
-        ctx.fillRect(0, 0, 128, 112)
-        ctx.fillStyle = '#f2561d'
-        ctx.fillRect(0, 0, 128, 30)
-        ctx.fillStyle = '#fff'
-        ctx.font = '800 20px system-ui'
-        ctx.fillText('SYNC', 10, 22)
-        for (let r = 0; r < 3; r++)
-          for (let c = 0; c < 5; c++) {
-            ctx.fillStyle = r === 1 && c === 2 ? '#f2561d' : '#C9C9CF'
-            ctx.fillRect(12 + c * 22, 42 + r * 22, 14, 14)
-          }
-      },
-      false,
-    ),
-  })
+  const face = inviteFace()
   const g = new THREE.Group()
   const front = new THREE.Mesh(geo.box(0.78, 0.66, 0.01), face)
   front.position.z = 0.028
@@ -161,16 +166,18 @@ function makeChair(): Prop {
   return prop(g, { pieces: [seat] })
 }
 
+const crateLabel = once(() => new THREE.MeshBasicMaterial({ map: labelTexture('TECH DEBT', '#F4E7C8', '#0E0E10') }))
+
 function makeCrate(): Prop {
   const g = new THREE.Group()
   const planks = wood(0xb9824a)
   const dark = wood(0x1c1c22)
-  const label = new THREE.MeshBasicMaterial({ map: labelTexture('TECH DEBT', '#F4E7C8', '#0E0E10') })
+  const label = crateLabel()
   const big = group([part(geo.box(1.7, 1.5, 1.7), planks, 0, 0.75, 0)])
   for (const y of [0.12, 0.75, 1.38]) big.add(part(geo.box(1.76, 0.1, 1.76), dark, 0, y, 0))
   for (const x of [-0.82, 0.82]) for (const z of [-0.82, 0.82]) big.add(part(geo.box(0.12, 1.5, 0.12), dark, x, 0.75, z))
   for (const [x, z, ry] of [[0, 0.86, 0], [0.86, 0, Math.PI / 2], [-0.86, 0, -Math.PI / 2]] as const) {
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.44), label)
+    const plate = new THREE.Mesh(geo.plane(1.3, 0.44), label)
     plate.position.set(x, 0.42, z)
     plate.rotation.y = ry
     big.add(plate)
@@ -185,35 +192,24 @@ function makeCrate(): Prop {
   return prop(g, { pieces: [small, tape] })
 }
 
-let shaftFade: THREE.CanvasTexture | undefined
-let poolGlow: THREE.CanvasTexture | undefined
+const shaftFade = once(() => {
+  // Brightest near the floor and gone by the top, with no hard rim.
+  const c = document.createElement('canvas')
+  c.width = 4
+  c.height = 128
+  const ctx = c.getContext('2d')!
+  const g = ctx.createLinearGradient(0, 0, 0, 128)
+  g.addColorStop(0, '#000')
+  g.addColorStop(0.55, '#3a3a3a')
+  g.addColorStop(0.92, '#d0d0d0')
+  g.addColorStop(1, '#707070')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 4, 128)
+  return new THREE.CanvasTexture(c)
+})
 
-interface Beacon {
-  group: THREE.Group
-  tick: (t: number) => void
-}
-
-/**
- * What marks a pickup from a distance: a soft shaft of light that fades out
- * as it rises, a glow pooled on the floor, and a ring that ripples outward.
- */
-function beacon(color: number): Beacon {
-  // The shaft is brightest near the floor and gone by the top, with no hard rim.
-  shaftFade ??= (() => {
-    const c = document.createElement('canvas')
-    c.width = 4
-    c.height = 128
-    const ctx = c.getContext('2d')!
-    const g = ctx.createLinearGradient(0, 0, 0, 128)
-    g.addColorStop(0, '#000')
-    g.addColorStop(0.55, '#3a3a3a')
-    g.addColorStop(0.92, '#d0d0d0')
-    g.addColorStop(1, '#707070')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 4, 128)
-    return new THREE.CanvasTexture(c)
-  })()
-  poolGlow ??= canvasTexture(
+const poolGlow = once(() =>
+  canvasTexture(
     128,
     128,
     (ctx) => {
@@ -225,26 +221,50 @@ function beacon(color: number): Beacon {
       ctx.fillRect(0, 0, 128, 128)
     },
     false,
-  )
+  ),
+)
+
+/** The parts of a beacon that never change, one set per colour. */
+const beaconStill = new Map<number, { shaft: THREE.MeshBasicMaterial; pool: THREE.MeshBasicMaterial }>()
+
+/** A material one obstacle animates by itself. The view disposes of it with the obstacle. */
+function own<T extends THREE.Material>(material: T): T {
+  material.userData.own = true
+  return material
+}
+
+interface Beacon {
+  group: THREE.Group
+  tick: (t: number) => void
+}
+
+/**
+ * What marks a pickup from a distance: a soft shaft of light that fades out
+ * as it rises, a glow pooled on the floor, and a ring that ripples outward.
+ * Kept faint on purpose: a hint of light, not a spotlight.
+ */
+function beacon(color: number): Beacon {
+  let still = beaconStill.get(color)
+  if (!still) {
+    still = {
+      shaft: new THREE.MeshBasicMaterial({ color, alphaMap: shaftFade(), transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }),
+      pool: new THREE.MeshBasicMaterial({ color, map: poolGlow(), transparent: true, opacity: 0.28, depthWrite: false }),
+    }
+    beaconStill.set(color, still)
+  }
   const group = new THREE.Group()
-  // Two nested shafts, the inner one a little brighter, read as one soft column.
-  // Kept faint on purpose: a hint of light, not a spotlight.
-  const shafts = [
-    [0.5, 0.07],
-    [0.28, 0.1],
-  ].map(([radius, opacity]) => {
-    const m = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.78, radius, 2.6, 28, 1, true),
-      new THREE.MeshBasicMaterial({ color, alphaMap: shaftFade, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
-    )
+  // Two nested shafts read as one soft column. The inner one breathes, so it has its own material.
+  const inner = own(new THREE.MeshBasicMaterial({ color, alphaMap: shaftFade(), transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }))
+  for (const [radius, material] of [[0.5, still.shaft], [0.28, inner]] as const) {
+    const m = new THREE.Mesh(geo.tube(radius * 0.78, radius, 2.6), material)
     m.position.y = 1.3
     group.add(m)
-    return m
-  })
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ color, map: poolGlow, transparent: true, opacity: 0.28, depthWrite: false }))
+  }
+  const pool = new THREE.Mesh(geo.plane(1.8, 1.8), still.pool)
   pool.rotation.x = -Math.PI / 2
   pool.position.y = 0.05
-  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.88, 0.92, 48), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))
+  const fade = own(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))
+  const ripple = new THREE.Mesh(geo.ring(0.88, 0.92), fade)
   ripple.rotation.x = -Math.PI / 2
   ripple.position.y = 0.06
   group.add(pool, ripple)
@@ -254,12 +274,29 @@ function beacon(color: number): Beacon {
       // The ring spreads and fades, then starts again from the middle.
       const k = (t * 0.6) % 1
       ripple.scale.setScalar(0.5 + k * 0.6)
-      ;(ripple.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.3
+      fade.opacity = (1 - k) * 0.3
       pool.scale.setScalar(1 + Math.sin(t * 3) * 0.04)
-      ;(shafts[1].material as THREE.MeshBasicMaterial).opacity = 0.1 + Math.sin(t * 3) * 0.02
+      inner.opacity = 0.1 + Math.sin(t * 3) * 0.02
     },
   }
 }
+
+const chaiHalo = once(
+  () =>
+    new THREE.SpriteMaterial({
+      map: canvasTexture(128, 128, (ctx) => {
+        const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62)
+        grad.addColorStop(0, 'rgba(255,214,120,0.95)')
+        grad.addColorStop(0.5, 'rgba(255,150,60,0.5)')
+        grad.addColorStop(1, 'rgba(255,120,40,0)')
+        ctx.fillStyle = grad
+        ctx.fillRect(0, 0, 128, 128)
+      }, false),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.4,
+    }),
+)
 
 function makeChai(): Prop {
   const g = new THREE.Group()
@@ -285,20 +322,8 @@ function makeChai(): Prop {
     return s
   })
   // A halo behind it that always faces the camera.
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: canvasTexture(128, 128, (ctx) => {
-      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62)
-      grad.addColorStop(0, 'rgba(255,214,120,0.95)')
-      grad.addColorStop(0.5, 'rgba(255,150,60,0.5)')
-      grad.addColorStop(1, 'rgba(255,120,40,0)')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 128, 128)
-    }, false),
-    transparent: true,
-    depthWrite: false,
-  }))
+  const halo = new THREE.Sprite(chaiHalo())
   halo.scale.set(1.5, 1.5, 1)
-  halo.material.opacity = 0.4
   lift.add(halo)
   g.add(light.group, lift)
   return prop(g, {
@@ -316,39 +341,44 @@ function makeChai(): Prop {
   })
 }
 
+const tokenFace = once(
+  () =>
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(
+        128,
+        128,
+        (ctx) => {
+          ctx.fillStyle = '#14664e'
+          ctx.fillRect(0, 0, 128, 128)
+          ctx.strokeStyle = '#fff'
+          ctx.fillStyle = '#fff'
+          ctx.lineWidth = 9
+          ctx.lineCap = 'round'
+          ctx.beginPath()
+          ctx.moveTo(46, 34)
+          ctx.lineTo(46, 94)
+          ctx.moveTo(46, 60)
+          ctx.quadraticCurveTo(46, 84, 82, 84)
+          ctx.stroke()
+          for (const [x, y] of [[46, 32], [46, 96], [84, 84]]) {
+            ctx.beginPath()
+            ctx.arc(x, y, 11, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        },
+        false,
+      ),
+    }),
+)
+
 function makeToken(): Prop {
   const g = new THREE.Group()
-  const face = new THREE.MeshBasicMaterial({
-    map: canvasTexture(
-      128,
-      128,
-      (ctx) => {
-        ctx.fillStyle = '#14664e'
-        ctx.fillRect(0, 0, 128, 128)
-        ctx.strokeStyle = '#fff'
-        ctx.fillStyle = '#fff'
-        ctx.lineWidth = 9
-        ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.moveTo(46, 34)
-        ctx.lineTo(46, 94)
-        ctx.moveTo(46, 60)
-        ctx.quadraticCurveTo(46, 84, 82, 84)
-        ctx.stroke()
-        for (const [x, y] of [[46, 32], [46, 96], [84, 84]]) {
-          ctx.beginPath()
-          ctx.arc(x, y, 11, 0, Math.PI * 2)
-          ctx.fill()
-        }
-      },
-      false,
-    ),
-  })
+  const face = tokenFace()
   const coin = new THREE.Group()
   coin.position.y = 1.0
   const rim = part(geo.cyl(0.34, 0.34, 0.08, 28), mat(0x0a3f2f))
   rim.rotation.x = Math.PI / 2
-  const a = new THREE.Mesh(new THREE.CircleGeometry(0.3, 28), face)
+  const a = new THREE.Mesh(geo.disc(0.3), face)
   a.position.z = 0.042
   const b = a.clone()
   b.position.z = -0.042

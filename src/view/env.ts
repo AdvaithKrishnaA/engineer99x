@@ -74,6 +74,8 @@ export class Env {
     // reflections and bounce light instead of flat colour.
     const pmrem = new THREE.PMREMGenerator(renderer)
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    // The generator's own working buffers are not needed once the map is made.
+    pmrem.dispose()
     scene.environmentIntensity = 0.25
     pmrem.dispose()
     scene.fog = new THREE.Fog(PALETTE.sky, 62, 150)
