@@ -52,7 +52,7 @@ const STEPS: Step[] = [
     title: 'Say no to extra tasks',
     tiles: [
       { img: ['vp'], cap: '“One small ask”' },
-      { big: 'NO', key: touch ? 'Tap NO' : 'Enter', widget: 'pips', cap: 'You get three' },
+      { big: 'NO', key: touch ? 'Tap NO' : 'Enter', widget: 'pips', cap: 'Up to three at once' },
     ],
   },
   {

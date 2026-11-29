@@ -30,7 +30,7 @@ export function createState(seed = 1): State {
     invuln: 0,
     score: 0,
     streak: 0,
-    noCharges: CFG.no.max,
+    noCharges: CFG.no.start,
     noHeld: false,
     noHoldT: 0,
     noSpent: false,

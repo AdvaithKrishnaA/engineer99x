@@ -18,7 +18,8 @@ o'clock. Your PM runs with you.
 - **Swap who leads.** The Engineer squashes bugs; the PM cancels meetings. The wrong
   one in front gets hurt.
 - **Say no.** Stakeholders throw extra tasks at the stack. NO blocks one, and
-  holding NO cuts the top task. You only have three, and they come back slowly.
+  holding NO cuts the top task. You hold three at most, start with two, and they
+  come back slowly.
 - **Mind the stack.** It sways when you change lane and drops tasks if it tips.
   More than five tasks is heavy: burnout climbs and jumps get shorter.
 - **A team that grows.** The Designer joins on Tuesday (a steadier stack), QA on

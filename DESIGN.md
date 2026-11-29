@@ -20,7 +20,8 @@ PM is always an ally.
 - **Swap** toggles who leads. The Engineer always carries the stack.
   - Engineer in front: bugs are squashed on contact, meetings hurt.
   - PM in front: meetings are cancelled on contact, bugs hurt.
-- **No** blocks one incoming ask. Three charges; one comes back every so often
+- **No** blocks one incoming ask. Up to three charges, starting with two so the
+  first green token is worth collecting; one comes back every so often
   (faster while the PM leads) or from a green token.
 - **Hold No** cuts the top task off the stack. It also costs one charge.
 - The PM lights the safest lane a few metres ahead.

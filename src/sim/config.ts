@@ -50,6 +50,8 @@ export const CFG = {
 
   no: {
     max: 3,
+    /** One short of full, so the green token Monday's opening rows hand out has somewhere to go. */
+    start: 2,
     holdToCut: 0.45,
     /** Chance that a pickup is a merge token rather than chai. Kept low on purpose. */
     tokenChance: 0.2,

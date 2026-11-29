@@ -114,7 +114,7 @@ describe('asks and No', () => {
     s.askTimer = 1e9
     run(s, 3)
     expect(s.stack.boxes.length).toBe(3)
-    expect(s.noCharges).toBe(CFG.no.max - 1)
+    expect(s.noCharges).toBe(CFG.no.start - 1)
     expect(s.stats.asksDeclined).toBe(1)
   })
 
@@ -145,7 +145,7 @@ describe('asks and No', () => {
     run(s, 2)
     expect(s.stack.boxes.length).toBe(4)
     expect(s.stats.boxesCut).toBe(1)
-    expect(s.noCharges).toBe(CFG.no.max - 1)
+    expect(s.noCharges).toBe(CFG.no.start - 1)
   })
 
   it('with no charges left there is nothing to cut with', () => {
@@ -165,6 +165,14 @@ describe('asks and No', () => {
     command(s, 'noUp')
     run(s, 1)
     expect(s.stack.boxes.length).toBe(3)
+    expect(s.noCharges).toBe(CFG.no.start)
+  })
+
+  it('starts one charge short, so the first token of the week is worth collecting', () => {
+    const s = lab()
+    expect(s.noCharges).toBe(CFG.no.max - 1)
+    put(s, 'token')
+    run(s, 1)
     expect(s.noCharges).toBe(CFG.no.max)
   })
 })
