@@ -103,8 +103,6 @@ export interface State {
 
   burnout: number
   invuln: number
-  /** Seconds of stumble left after a hit. */
-  stagger: number
   score: number
   streak: number
 

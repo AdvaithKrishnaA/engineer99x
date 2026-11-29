@@ -202,12 +202,13 @@ describe('combos and stumbles', () => {
     expect(s.streak).toBe(0)
   })
 
-  it('a hit costs ground', () => {
+  it('a hit never slows the run down', () => {
     const clean = lab()
     run(clean, 2)
     const hit = lab()
     put(hit, 'crate', 0, 2)
     run(hit, 2)
-    expect(hit.distance).toBeLessThan(clean.distance - 1)
+    expect(hit.stats.hits).toBe(1)
+    expect(hit.distance).toBeCloseTo(clean.distance)
   })
 })

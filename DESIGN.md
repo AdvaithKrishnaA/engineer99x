@@ -106,7 +106,9 @@ These came out of playtesting with the author and should be kept.
 - **Sound.** All synthesised in the browser; a mute button on every screen.
 - **Difficulty.** Harder through variety rather than speed alone: scuttling bugs,
   rolling chairs, jump-then-slide pairs, three-lane walls, gates only the right
-  lead passes cleanly, a combo multiplier, and a stumble that costs ground.
+  lead passes cleanly, and a combo multiplier that a hit resets.
+- **A hit never slows the game.** It costs burnout and the combo, and the team
+  stumbles, but there is no freeze and no drop in speed: both read as lag.
 
 Balance is checked by simulating a careful player across many seeds (`src/sim/bot.ts`
 and the tests): Monday costs that player about one hit, Friday six to ten.

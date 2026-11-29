@@ -25,8 +25,6 @@ let best = loadBest()
 let state = createState(seed)
 let paused = false
 let endIn = -1
-/** A few frozen frames on impact, so a hit lands. */
-let hitStop = 0
 /** Counts down while the card between two days is showing. */
 let dayIn = -1
 const pending: GameEvent[] = []
@@ -133,8 +131,7 @@ function frame(now: number): void {
   last = now
   const live = !paused && hud.screen === null
 
-  hitStop = Math.max(0, hitStop - dt)
-  if (live && hitStop <= 0) {
+  if (live) {
     acc += dt
     while (acc >= STEP) {
       if (autopilot) for (const c of botCommands(state)) command(state, c)
@@ -151,7 +148,6 @@ function frame(now: number): void {
     hud.handle(pending)
     sound.handle(pending)
     if (pending.some((e) => e.type === 'finish' || e.type === 'burnout')) endIn = 1.4
-    if (pending.some((e) => e.type === 'hit')) hitStop = 0.075
     // A day just ended: show tomorrow's card and start changing the light.
     if (pending.some((e) => e.type === 'dayEnd')) {
       dayIn = hud.showDay(state)
@@ -179,7 +175,7 @@ function frame(now: number): void {
     }
   }
 
-  view.sync(state, dt, (live && hitStop <= 0) || endIn > 0)
+  view.sync(state, dt, live || endIn > 0)
   hud.sync(state, dt)
   // Behind a menu nothing moves, so the scene is redrawn only a few times a second.
   // That keeps laptops cool and batteries full while the game sits on its title screen.

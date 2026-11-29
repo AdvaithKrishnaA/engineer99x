@@ -28,7 +28,6 @@ export function createState(seed = 1): State {
     swapCooldown: 0,
     burnout: 0,
     invuln: 0,
-    stagger: 0,
     score: 0,
     streak: 0,
     noCharges: CFG.no.max,
@@ -79,7 +78,6 @@ function freshMorning(s: State, recovery: number): void {
   s.rowIndex = 0
   s.burnout = Math.max(0, s.burnout - recovery)
   s.invuln = 0
-  s.stagger = 0
   s.sliding = 0
   s.noHeld = false
 }
@@ -194,7 +192,6 @@ function hit(s: State, e: Entity, kind: ObstacleKind): void {
   const amount = kind === 'bug' && team.qa ? CFG.team.qa.bugBurnout : CFG.burnout[kind]
   s.burnout += amount
   s.invuln = CFG.invulnAfterHit
-  s.stagger = CFG.staggerTime
   s.streak = 0
   s.stats.hits++
   if (kind === 'meeting') s.stats.meetingsSat++
@@ -292,9 +289,8 @@ export function step(s: State, dt: number): GameEvent[] {
 
   s.time += dt
   s.speed = Math.min(CFG.maxSpeed, CFG.baseSpeed + (s.week - 1) * CFG.speedPerWeek + (s.day - 1) * CFG.speedPerDay + s.time * CFG.speedRamp)
-  s.stagger = Math.max(0, s.stagger - dt)
-  // A stumble costs ground: the world slows, then picks back up.
-  const pace = s.speed * (1 - CFG.staggerSlow * (s.stagger / CFG.staggerTime))
+  // A hit costs burnout and the combo, never speed: a run that slows down reads as lag.
+  const pace = s.speed
   s.distance += pace * dt
   s.score += pace * dt * CFG.score.perMetre
   s.swapCooldown = Math.max(0, s.swapCooldown - dt)

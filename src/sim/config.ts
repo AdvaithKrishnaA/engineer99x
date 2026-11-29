@@ -22,9 +22,6 @@ export const CFG = {
   rowIntervalMin: 0.68,
   hitZ: 0.75,
   invulnAfterHit: 0.75,
-  /** After a hit the squad stumbles: speed dips, then recovers over this long. */
-  staggerTime: 0.6,
-  staggerSlow: 0.45,
 
   burnout: {
     meeting: 20,

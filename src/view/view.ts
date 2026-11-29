@@ -17,6 +17,8 @@ import { takePortraits } from './portraits'
 import { HIP, air, run, slide, stand, talk, type Pose, type Rig } from './rig'
 
 const LANE = CFG.laneWidth
+/** What a standup says as it catches the Engineer. */
+const GOTCHAS = ['Got a minute?', 'Quick sync?', 'Can you hop on?']
 /** The most pixels the scene is ever drawn at: about a 13-inch laptop at double density, full screen. */
 const PIXEL_BUDGET = 5.6e6
 const FOLLOW_Z = 1.6
@@ -227,18 +229,51 @@ export class View {
   }
 
   /**
-   * Compile every shader up front. Otherwise the first bug, the first crate and
-   * the first stakeholder would each cost a dropped frame the moment they appear.
+   * Get every shader compiled and every texture uploaded before play starts.
+   * Both happen the first time something is drawn, and each costs a dropped
+   * frame, so anything first seen mid-game (the first bug, the first ask, the
+   * first impact star, Tuesday's Designer) would stutter as it arrived.
+   *
+   * So one real frame is drawn here with everything showing at once: a sample of
+   * each obstacle, the things that only exist for a moment, and everyone who is
+   * hidden until their day. It goes through the same buffers as play does, which
+   * matters: a shader compiled for the screen is not the one the bloom pass uses.
    */
   private warmUp(): void {
     const kinds: Kind[] = ['bug', 'meeting', 'chair', 'invite', 'crate', 'chai', 'token']
-    const samples = kinds.map((k, i) => makeProp(k, i).obj)
-    for (const o of samples) this.scene.add(o)
+    const samples: THREE.Object3D[] = kinds.map((k, i) => makeProp(k, i).obj)
+    const says = GOTCHAS.map((line) => bubble(line))
+    samples.push(...says, makeBox('mvp', 0), makeBox('ask', 0))
+    samples.forEach((o, i) => {
+      o.position.set((i % 3) - 1, 0, -6 - i)
+      this.scene.add(o)
+    })
+    this.bits.burst(vec(0, 1, -5), PALETTE.note, 1)
+    this.bits.dust(vec(0, 0.1, -5), 1)
+
+    const hidden: THREE.Object3D[] = []
+    const culled: THREE.Object3D[] = []
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o)
+        o.visible = true
+      }
+      // Wherever it happens to be standing, it gets drawn this once.
+      if (o.frustumCulled) {
+        culled.push(o)
+        o.frustumCulled = false
+      }
+    })
     this.camera.position.set(0, 4.5, 7.4)
     this.camera.lookAt(0, 1.4, -9)
     this.camera.updateMatrixWorld()
-    this.renderer.compile(this.scene, this.camera)
+    this.render()
+
+    for (const o of hidden) o.visible = false
+    for (const o of culled) o.frustumCulled = true
     for (const o of samples) this.scene.remove(o)
+    for (const say of says) say.material.dispose()
+    this.bits.clear()
   }
 
   resize(): void {
@@ -467,7 +502,7 @@ export class View {
             this.bits.burst(at, 0x1c1c22, 6, 5)
           } else if (e.kind === 'meeting') {
             this.react(p, 'gotcha')
-            p.say = bubble(['Got a minute?', 'Quick sync?', 'Can you hop on?'][e.id % 3])
+            p.say = bubble(GOTCHAS[e.id % GOTCHAS.length])
             this.scene.add(p.say)
           } else {
             this.react(p, 'bite')
