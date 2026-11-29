@@ -219,10 +219,30 @@ export interface Intro {
   says: string
 }
 
-export const INTROS: Array<Intro | null> = [
+const INTROS: Array<Intro | null> = [
   { art: 'pm', label: 'With you from today', name: 'The PM', does: 'Says no to asks, cuts tasks when the stack gets heavy, and lights the safe lane.', says: 'Not this sprint.' },
   { art: 'designer', label: 'Joining today', name: 'The Designer', does: 'Squares the stack up, so it sways far less.', says: 'Can it breathe a little?' },
   { art: 'qa', label: 'Joining today', name: 'QA', does: 'Spots bugs early: they show their moves sooner and hurt less.', says: 'Works on my machine is not a test plan.' },
   null,
   { art: 'ceo', label: 'Arriving today', name: 'The CEO', does: 'His asks land as two tasks. Save a No for him.', says: 'What if it also did AI?' },
 ]
+
+/** The teammates who stay once they have joined, for the card that opens a later week. */
+export const TEAM = [
+  { art: 'pm', name: 'PM' },
+  { art: 'designer', name: 'Designer' },
+  { art: 'qa', name: 'QA' },
+]
+
+/**
+ * Who the day card introduces. `day` counts from 0 for Monday.
+ *
+ * In the first week that is whoever joins that morning. From the second week on
+ * the team is already together, so nobody is introduced twice: the only card is
+ * for the CEO, who really does turn up again every Friday.
+ */
+export function introFor(week: number, day: number): Intro | null {
+  const intro = INTROS[day]
+  if (week === 1 || !intro) return intro
+  return day === 4 ? { ...intro, label: 'Back again' } : null
+}

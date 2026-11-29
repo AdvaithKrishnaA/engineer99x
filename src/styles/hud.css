@@ -366,6 +366,42 @@
   line-height: 1.3;
 }
 
+/* A later week opens with the team already together: three faces in a row. */
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  padding: var(--s2) var(--s3);
+  background: var(--surface);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-md);
+}
+
+.team ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+
+.team li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--t-md);
+}
+
+.team img {
+  width: 100%;
+  height: 76px;
+  object-fit: contain;
+}
+
 #dayCard .brief {
   margin-top: var(--s1);
   padding-top: var(--s3);

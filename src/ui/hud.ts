@@ -2,7 +2,7 @@ import { CFG, DAYS } from '../sim/config'
 import { comboMultiplier, load } from '../sim/sim'
 import type { GameEvent, Kind, State } from '../sim/types'
 import type { Best } from '../storage'
-import { Guide, INTROS } from './guide'
+import { Guide, TEAM, introFor } from './guide'
 import { summarise } from './summary'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -41,6 +41,22 @@ export class Hud {
   private pips = Array.from(this.no.querySelectorAll<HTMLElement>('.pad-top i'))
   private week = Array.from(document.querySelectorAll<HTMLElement>('#week i'))
   private dayCard = $('dayCard')
+  /** The parts of the HUD that are rewritten while playing, looked up once. */
+  private el = {
+    progress: $('progress'),
+    dayMeter: $('dayMeter'),
+    burn: $('burn'),
+    burnMeter: $('burnMeter'),
+    dayLabel: $('dayLabel'),
+    dayTime: $('dayTime'),
+    score: $('score'),
+    combo: $('combo'),
+    lead: $('lead'),
+    leadChip: $('leadChip'),
+    taskCount: $('taskCount'),
+    tasksChip: $('tasksChip'),
+  }
+  private shown = new Map<string, string | number | boolean>()
   private guide: Guide
   private art: Record<string, string> = {}
   private rolling = 0
@@ -170,14 +186,29 @@ export class Hud {
     this.guide.markSeen()
   }
 
-  private fillDay(index: number, done: string): number {
+  private fillDay(index: number, week: number, done: string): number {
     const day = DAYS[index]
-    const intro = INTROS[index]
+    const intro = introFor(week, index)
+    // Monday of a later week: the whole team side by side instead of an introduction.
+    const together = week > 1 && index === 0
+    $('dayTeam').hidden = !together
+    if (together) {
+      $('teamList').replaceChildren(
+        ...TEAM.map((mate) => {
+          const li = document.createElement('li')
+          const img = document.createElement('img')
+          img.src = this.art[mate.art] ?? ''
+          img.alt = ''
+          li.append(img, mate.name)
+          return li
+        }),
+      )
+    }
     $('dayDone').textContent = done
     $('dayName').textContent = day.name
     $('dayTitle').textContent = day.title
     $('dayQuote').textContent = `\u201C${day.quote}\u201D`
-    $('dayBrief').textContent = day.brief
+    $('dayBrief').textContent = together ? 'Monday again, only faster.' : day.brief
     $('dayIntro').hidden = !intro
     if (intro) {
       ;($('introArt') as HTMLImageElement).src = this.art[intro.art] ?? ''
@@ -194,7 +225,7 @@ export class Hud {
     this.ask.hidden = true
     this.no.classList.remove('urgent')
     // A day with someone to meet stays up longer.
-    return intro ? 5 : 3.4
+    return intro ? 5 : together ? 4.2 : 3.4
   }
 
   /**
@@ -204,12 +235,12 @@ export class Hud {
   showDay(s: State): number {
     const tasks = s.stack.boxes.length
     this.cardTimer = 0
-    return this.fillDay(s.day, `${DAYS[s.day - 1].name} done · ${tasks} ${tasks === 1 ? 'task' : 'tasks'} on the stack`)
+    return this.fillDay(s.day, s.week, `${DAYS[s.day - 1].name} done · ${tasks} ${tasks === 1 ? 'task' : 'tasks'} on the stack`)
   }
 
   /** The same card for the day that is just starting. It clears itself while you play. */
   introduce(s: State): void {
-    this.cardTimer = this.fillDay(s.day - 1, s.week > 1 ? `Week ${s.week}` : 'Week 1') - 0.6
+    this.cardTimer = this.fillDay(s.day - 1, s.week, `Week ${s.week}`) - 0.6
   }
 
   hideDay(): void {
@@ -305,6 +336,17 @@ export class Hud {
     }
   }
 
+  /**
+   * Has this part of the HUD changed since it was last written? The HUD is
+   * refreshed every frame, and on most frames almost nothing has moved, so each
+   * value is remembered and the page is only touched when one is different.
+   */
+  private changed(part: string, value: string | number | boolean): boolean {
+    if (this.shown.get(part) === value) return false
+    this.shown.set(part, value)
+    return true
+  }
+
   sync(s: State, dt: number): void {
     if (this.tipTimer > 0) {
       this.tipTimer -= dt
@@ -314,38 +356,58 @@ export class Hud {
       this.cardTimer -= dt
       if (this.cardTimer <= 0) this.dayCard.hidden = true
     }
-    const dayPct = Math.min(100, (s.time / CFG.daySeconds) * 100)
-    $('progress').style.width = `${dayPct}%`
-    $('dayMeter').setAttribute('aria-valuenow', String(Math.round(dayPct)))
-    $('burnMeter').setAttribute('aria-valuenow', String(Math.round(s.burnout)))
-    const left = Math.max(0, CFG.daySeconds - s.time)
-    const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`
-    // The gauges are narrow on phones, so the label shortens to fit under its bar.
+    const el = this.el
+
+    // The two bars, in steps of a fifth of a percent: finer than a pixel.
+    const dayPct = Math.round(Math.min(100, (s.time / CFG.daySeconds) * 100) * 5) / 5
+    if (this.changed('day', dayPct)) el.progress.style.width = `${dayPct}%`
+    if (this.changed('dayNow', Math.round(dayPct))) el.dayMeter.setAttribute('aria-valuenow', String(Math.round(dayPct)))
+    const burnPct = Math.round(s.burnout * 5) / 5
+    if (this.changed('burn', burnPct)) el.burn.style.width = `${burnPct}%`
+    if (this.changed('burnNow', Math.round(s.burnout))) el.burnMeter.setAttribute('aria-valuenow', String(Math.round(s.burnout)))
+    if (this.changed('burnHigh', s.burnout >= 70)) el.burnMeter.classList.toggle('high', s.burnout >= 70)
+
+    // The gauges are narrow on phones, so the day shortens to fit under its bar.
     const day = DAYS[s.day - 1].name
-    const week = s.week > 1 ? `W${s.week} ` : ''
-    $('dayLabel').textContent = `${week}${window.innerWidth < 560 ? day.slice(0, 3) : day}`
-    $('dayTime').textContent = ` · ${clock}`
-    this.no.setAttribute('aria-label', `Say no. ${s.noCharges} of ${CFG.no.max} left`)
-    this.swap.setAttribute('aria-label', `Swap who leads. ${s.lead === 'eng' ? 'Engineer' : 'PM'} in front`)
-    this.week.forEach((el, i) => {
-      el.classList.toggle('done', i < s.day - 1)
-      el.classList.toggle('now', i === s.day - 1)
-    })
-    $('burn').style.width = `${s.burnout}%`
-    $('burn').parentElement!.classList.toggle('high', s.burnout >= 70)
-    // Just the count. The chip turns red while the stack is heavy.
-    $('taskCount').textContent = String(s.stack.boxes.length)
-    $('tasksChip').classList.toggle('heavy', load(s) > 0)
-    $('lead').textContent = s.lead === 'eng' ? 'Engineer' : 'PM'
-    $('leadChip').classList.toggle('pm', s.lead === 'pm')
-    // Never wider than five figures, so the score cannot squeeze the bars beside it.
+    const label = `${s.week > 1 ? `W${s.week} ` : ''}${window.innerWidth < 560 ? day.slice(0, 3) : day}`
+    if (this.changed('dayLabel', label)) el.dayLabel.textContent = label
+    const left = Math.floor(Math.max(0, CFG.daySeconds - s.time))
+    if (this.changed('clock', left)) el.dayTime.textContent = ` \u00B7 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+    if (this.changed('weekDay', s.day)) {
+      this.week.forEach((dot, i) => {
+        dot.classList.toggle('done', i < s.day - 1)
+        dot.classList.toggle('now', i === s.day - 1)
+      })
+    }
+
+    // Never wider than five figures, so the score cannot push its neighbours about.
     const score = Math.floor(s.score)
-    $('score').textContent = score < 100000 ? String(score) : `${Math.floor(score / 1000)}k`
+    if (this.changed('score', score)) el.score.textContent = score < 100000 ? String(score) : `${Math.floor(score / 1000)}k`
     const mult = comboMultiplier(s)
-    $('combo').hidden = mult < 2
-    $('combo').textContent = `x${mult}`
-    this.swap.classList.toggle('pm', s.lead === 'pm')
-    this.pips.forEach((p, i) => p.classList.toggle('on', i < s.noCharges))
-    this.no.classList.toggle('empty', s.noCharges === 0)
+    if (this.changed('combo', mult)) {
+      el.combo.hidden = mult < 2
+      el.combo.textContent = `x${mult}`
+    }
+
+    if (this.changed('lead', s.lead)) {
+      const pm = s.lead === 'pm'
+      el.lead.textContent = pm ? 'PM' : 'Engineer'
+      el.leadChip.classList.toggle('pm', pm)
+      this.swap.classList.toggle('pm', pm)
+      this.swap.setAttribute('aria-label', `Swap who leads. ${pm ? 'PM' : 'Engineer'} in front`)
+    }
+
+    // Just the count. The chip turns red while the stack is heavy.
+    const tasks = s.stack.boxes.length
+    if (this.changed('tasks', tasks)) {
+      el.taskCount.textContent = String(tasks)
+      el.tasksChip.classList.toggle('heavy', load(s) > 0)
+    }
+
+    if (this.changed('no', s.noCharges)) {
+      this.pips.forEach((p, i) => p.classList.toggle('on', i < s.noCharges))
+      this.no.classList.toggle('empty', s.noCharges === 0)
+      this.no.setAttribute('aria-label', `Say no. ${s.noCharges} of ${CFG.no.max} left`)
+    }
   }
 }

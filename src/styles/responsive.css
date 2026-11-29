@@ -96,6 +96,9 @@
   #dayCard h2 {
     font-size: var(--t-2xl);
   }
+  .team img {
+    height: 48px;
+  }
   #dayCard .quote,
   .intro .quote {
     display: none;

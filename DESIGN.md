@@ -68,7 +68,9 @@ lighting, music and obstacle mix:
 5. **Friday, Ship.** Everything at once, plus the CEO.
 
 Finishing Friday shows the end screen and offers the next week, which is faster.
-The team stays for every later week.
+The team stays for every later week, so nobody is introduced twice: a later Monday
+shows the team side by side, midweek cards introduce no one, and only the CEO, who
+does turn up again each Friday, gets a card ("Back again").
 
 ## Decisions, and why
 
