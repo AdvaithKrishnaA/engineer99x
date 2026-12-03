@@ -29,15 +29,40 @@ export function takePortraits(renderer: THREE.WebGLRenderer): Record<string, str
   const oldColor = renderer.getClearColor(new THREE.Color())
   const oldAlpha = renderer.getClearAlpha()
 
-  /** `side` is which way the subject faces: people face -z, obstacles face +z. */
+  /**
+   * `side` is which way the subject faces: people face -z, obstacles face +z.
+   * `turn` swings the camera round it. The camera backs off exactly as far as
+   * it takes for every corner of the subject to be in the picture, with a little
+   * air around it, so nothing is ever cropped; `zoom` above 1 moves in closer.
+   */
   const shoot = (obj: THREE.Object3D, side: 1 | -1, turn = 0.5, zoom = 1): string => {
     studio.add(obj)
     obj.updateMatrixWorld(true)
-    const box = new THREE.Box3().setFromObject(obj)
+    // Measured over what will actually be drawn: a part that is hidden for the
+    // shot (a stakeholder's "!" sign) should not leave an empty space in the picture.
+    const box = new THREE.Box3()
+    obj.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) box.expandByObject(o)
+    })
     const c = box.getCenter(vec())
-    const span = box.getSize(vec())
-    const dist = ((Math.max(span.x, span.y, span.z) * 0.5) / Math.tan(THREE.MathUtils.degToRad(13))) * 0.98 / zoom
-    cam.position.set(c.x + Math.sin(turn) * dist, c.y + dist * 0.2, c.z + side * Math.cos(turn) * dist)
+    const half = box.getSize(vec()).multiplyScalar(0.5)
+    // From the middle of the subject towards the camera, and the camera's own right and up.
+    const towards = vec(Math.sin(turn), 0.2, side * Math.cos(turn)).normalize()
+    const right = vec(0, 1, 0).cross(towards).normalize()
+    const up = towards.clone().cross(right)
+    const spread = Math.tan(THREE.MathUtils.degToRad(13))
+    let dist = 0
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const corner = vec(sx * half.x, sy * half.y, sz * half.z)
+          const across = Math.max(Math.abs(corner.dot(right)), Math.abs(corner.dot(up)))
+          dist = Math.max(dist, corner.dot(towards) + across / spread)
+        }
+      }
+    }
+    dist = (dist * 1.06) / zoom
+    cam.position.copy(c).addScaledVector(towards, dist)
     cam.lookAt(c)
     key.position.copy(cam.position).add(vec(-2, 3, 0))
     key.target = obj
@@ -82,6 +107,10 @@ export function takePortraits(renderer: THREE.WebGLRenderer): Record<string, str
     return r.root
   }
   const pmShot = makePM()
+  // The cup alone, without the beam of light it stands in or the glow behind it:
+  // both are made for the moving scene and come out as a grey square in a still.
+  const cup = makeProp('chai', 6).obj.children[1]
+  for (const glow of cup.children.filter((o) => (o as THREE.Sprite).isSprite)) cup.remove(glow)
   const tasks = new THREE.Group()
   for (let i = 0; i < 3; i++) {
     const b = makeBox(i < 2 ? 'mvp' : 'ask', i)
@@ -99,12 +128,12 @@ export function takePortraits(renderer: THREE.WebGLRenderer): Record<string, str
     vp: shoot(riderShot(makeVP()), -1, 0.6),
     ceo: shoot(riderShot(makeCEO()), -1, 0.6),
     bug: shoot(makeProp('bug', 1).obj, 1, 0.6),
-    meeting: shoot(makeProp('meeting', 2).obj, 1, 0.4, 0.74),
+    meeting: shoot(makeProp('meeting', 2).obj, 1, 0.4),
     chair: shoot(makeProp('chair', 3).obj, 1, 0.7),
     invite: shoot(makeProp('invite', 4).obj, 1, 0.3),
     crate: shoot(makeProp('crate', 5).obj, 1, 0.6),
-    tasks: shoot(tasks, 1, 0.6, 0.66),
-    chai: shoot(makeProp('chai', 6).obj.children[1], 1, 0.4, 1.5),
+    tasks: shoot(tasks, 1, 0.6),
+    chai: shoot(cup, 1, 0.4, 1.15),
   }
 
   renderer.setRenderTarget(null)
