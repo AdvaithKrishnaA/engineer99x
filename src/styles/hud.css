@@ -14,6 +14,15 @@
 
 /* --- top line: the two bars, then pause (mute sits in the corner beside it) --- */
 
+/* Each part of the HUD gets a small layer of its own, so a number changing in
+   one repaints that part alone and never a screen-sized sheet over the scene. */
+.top,
+.side,
+#sky,
+.pad {
+  will-change: transform;
+}
+
 .top {
   position: absolute;
   top: var(--pad-t);
@@ -40,6 +49,7 @@
   flex-direction: column;
   gap: var(--s1);
   container-type: inline-size;
+  position: relative;
 }
 
 .meter {
@@ -50,10 +60,16 @@
   overflow: hidden;
 }
 
+/* The fill is always full width and is scaled to its value. A transform is
+   applied by the compositor alone; a changing width would lay out and repaint
+   the HUD on every frame the bar moves, which is every frame burnout climbs. */
 .meter i {
   display: block;
   height: 100%;
-  width: 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
   background: var(--blue);
 }
 
@@ -61,14 +77,37 @@
   background: var(--bad-fill);
 }
 
-.meter.burn.high {
-  animation: throb 0.5s infinite alternate;
+/*
+ * Warnings pulse with a ring that is drawn once and then only fades in and out.
+ * Fading is free; the animated box-shadow used before repainted the HUD, over
+ * the 3D scene, sixty times a second for as long as the warning lasted, and the
+ * warnings last longest exactly when the stack is heavy and burnout is high.
+ */
+.gauge:has(.meter.burn.high)::before,
+.chip.tasks.heavy::after,
+.pad.no.urgent::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+  animation: glow 0.5s infinite alternate;
 }
 
-@keyframes throb {
+@keyframes glow {
   to {
-    box-shadow: 0 0 0 4px rgb(255 107 94 / 0.45);
+    opacity: 1;
   }
+}
+
+/* Burnout at 70 or more: a ring around the bar. */
+.gauge:has(.meter.burn.high)::before {
+  bottom: auto;
+  height: 14px;
+  border-radius: var(--r-pill);
+  box-shadow: 0 0 0 4px rgb(255 107 94 / 0.45);
 }
 
 .row {
@@ -211,6 +250,7 @@
 }
 
 .chip.tasks {
+  position: relative;
   margin-left: auto;
   background: var(--orange);
   color: var(--ink);
@@ -225,7 +265,10 @@
 .chip.tasks.heavy {
   background: var(--bad);
   color: var(--surface);
-  animation: throb 0.5s infinite alternate;
+}
+
+.chip.tasks.heavy::after {
+  box-shadow: 0 0 0 4px rgb(255 107 94 / 0.45);
 }
 
 /* Tips and toasts share the sky above the horizon, so they never cover what is coming. */
@@ -514,13 +557,17 @@
   animation: urgent 0.32s infinite alternate;
 }
 
+.pad.no.urgent::after {
+  box-shadow: 0 0 0 12px rgb(242 86 29 / 0.45);
+  animation-duration: 0.32s;
+}
+
 .pad.no.empty {
   background: var(--disabled);
 }
 
 @keyframes urgent {
   to {
-    box-shadow: var(--lift-sm), 0 0 0 12px rgb(242 86 29 / 0.45);
     transform: scale(1.06);
   }
 }

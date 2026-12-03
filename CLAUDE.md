@@ -30,6 +30,10 @@ changing how the game plays or looks.
   and `once()` from `src/view/kit.ts`. A material animated per instance is marked
   `own` so the view disposes of it. Check `__e99.view.renderer.info.memory` stays
   flat over a `?bot` run after touching `src/view/`.
+- HUD animations use `transform` and `opacity` only. Anything else (width,
+  box-shadow) repaints the HUD over the 3D scene on every frame.
+- Static scenery goes through `bake()`. Check draw calls
+  (`__e99.view.renderer.info.render.calls`) after adding to the scene.
 - Run `npm run check` (types and tests) before calling a change done, and look at
   the game in a browser for anything visual. `?bot` plays by itself, `?seed=7`
   replays a run.

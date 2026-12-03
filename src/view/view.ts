@@ -17,6 +17,12 @@ import { takePortraits } from './portraits'
 import { HIP, air, run, slide, stand, talk, type Pose, type Rig } from './rig'
 
 const LANE = CFG.laneWidth
+/** Obstacles nearer than this many metres are drawn with their ink outline. */
+const OUTLINE_WITHIN = 42
+/** Frames slower than this (under 48 a second), for a while, mean the device is struggling. */
+const SLOW_FRAME = 1 / 48
+/** The scene is never drawn at less than this share of full sharpness. */
+const MIN_QUALITY = 0.5
 /** What a standup says as it catches the Engineer. */
 const GOTCHAS = ['Got a minute?', 'Quick sync?', 'Can you hop on?']
 /** The most pixels the scene is ever drawn at: about a 13-inch laptop at double density, full screen. */
@@ -44,6 +50,9 @@ interface Live {
   parts: Flying[]
   yaw: number
   say?: THREE.Sprite
+  /** Its ink outline: one extra mesh per part, hidden while it is too far off for the line to show. */
+  shells: THREE.Object3D[]
+  far: boolean
 }
 
 interface Sample {
@@ -121,6 +130,16 @@ export class View {
   private coast = 0
   /** Set when the player has asked their device for less motion. */
   calm = false
+
+  /** How sharply the scene is drawn, as a share of full sharpness. See `pace`. */
+  private quality = 1
+  private adapting = true
+  private frameAvg = 1 / 60
+  private slowFor = 0
+  private settle = 2
+  private trial = 0
+  private avgBefore = 0
+  private qualityBefore = 1
 
   constructor(canvas: HTMLCanvasElement) {
     // Phones skip bloom and tone mapping, which cost too much there. Everything
@@ -219,7 +238,13 @@ export class View {
       this.composer.addPass(new RenderPass(this.scene, this.camera))
       // Only light sources glow: lamps and screens are pushed well past white, and
       // the threshold sits above anything that is merely lit.
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.4, 1.7))
+      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.4, 1.7)
+      // A glow is soft by nature, so it is worked out at half the size of the
+      // picture: a quarter of the pixels to blur, and it was the costliest step
+      // of every frame.
+      const fullSize = bloom.setSize.bind(bloom)
+      bloom.setSize = (w, h) => fullSize(w / 2, h / 2)
+      this.composer.addPass(bloom)
       this.composer.addPass(new OutputPass())
     }
 
@@ -281,7 +306,7 @@ export class View {
     const h = window.innerHeight
     // Sharp on a laptop, but never more pixels than PIXEL_BUDGET: on a very large or
     // very dense screen the buffers would otherwise run to hundreds of megabytes.
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(PIXEL_BUDGET / (w * h))))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(PIXEL_BUDGET / (w * h))) * this.quality)
     this.renderer.setSize(w, h, false)
     this.composer?.setPixelRatio(this.renderer.getPixelRatio())
     this.composer?.setSize(w, h)
@@ -775,9 +800,21 @@ export class View {
       alive.add(e.id)
       let p = this.props.get(e.id)
       if (!p) {
-        p = { model: makeProp(e.kind, e.id), kind: e.kind, fx: '', t: 0, off: vec(), vel: vec(), spin: vec(), parts: [], yaw: 0 }
+        const model = makeProp(e.kind, e.id)
+        const shells: THREE.Object3D[] = []
+        model.obj.traverse((part) => {
+          if (part.userData.ink) shells.push(part)
+        })
+        p = { model, kind: e.kind, fx: '', t: 0, off: vec(), vel: vec(), spin: vec(), parts: [], yaw: 0, shells, far: false }
         this.props.set(e.id, p)
-        this.scene.add(p.model.obj)
+        this.scene.add(model.obj)
+      }
+      // An outline doubles what an obstacle costs to draw. Far down the corridor it
+      // is thinner than a pixel, so it is only drawn once the obstacle is close.
+      const far = e.z > OUTLINE_WITHIN
+      if (far !== p.far) {
+        p.far = far
+        for (const shell of p.shells) shell.visible = !far
       }
       const o = p.model.obj
       if (p.fx !== 'squash') p.model.tick?.(t)
@@ -864,5 +901,51 @@ export class View {
   render(): void {
     if (this.composer) this.composer.render()
     else this.renderer.render(this.scene, this.camera)
+  }
+
+  /**
+   * Keep the game smooth on a device that cannot hold the pace: a thin laptop
+   * warming up over a long run, or a very large window. Told how long each frame
+   * really took, it draws the scene a step less sharply once frames have been
+   * slow for a while, because a softer picture is far better than a slow game.
+   *
+   * If a step down buys nothing, the cause is something else (a browser saving
+   * power by halving its frame rate, say), so the step is undone and it stops trying.
+   */
+  pace(frame: number): void {
+    if (!this.adapting) return
+    // A stall (the tab was away, the system hiccuped) is not the game being slow.
+    if (frame > 0.25) {
+      this.settle = 1
+      return
+    }
+    if (this.settle > 0) {
+      this.settle -= frame
+      return
+    }
+    this.frameAvg += (frame - this.frameAvg) * 0.08
+
+    if (this.trial > 0) {
+      // Just stepped down: give it a moment, then see whether it helped.
+      this.trial -= frame
+      if (this.trial > 0) return
+      if (this.frameAvg > this.avgBefore * 0.9) {
+        this.quality = this.qualityBefore
+        this.adapting = false
+        this.resize()
+      }
+      this.slowFor = 0
+      return
+    }
+
+    this.slowFor = this.frameAvg > SLOW_FRAME ? this.slowFor + frame : 0
+    if (this.slowFor < 1.5 || this.quality <= MIN_QUALITY) return
+    this.avgBefore = this.frameAvg
+    this.qualityBefore = this.quality
+    this.quality = Math.max(MIN_QUALITY, this.quality * 0.8)
+    this.slowFor = 0
+    this.settle = 0.5
+    this.trial = 2
+    this.resize()
   }
 }

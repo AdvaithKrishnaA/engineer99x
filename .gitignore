@@ -13,3 +13,6 @@ dist
 *.log
 .DS_Store
 __pycache__
+
+# Dependencies kept out of iCloud Drive (see README)
+node_modules.nosync

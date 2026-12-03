@@ -57,6 +57,7 @@ export class Hud {
     tasksChip: $('tasksChip'),
   }
   private shown = new Map<string, string | number | boolean>()
+  private scoreIn = 0
   private guide: Guide
   private art: Record<string, string> = {}
   private rolling = 0
@@ -360,10 +361,10 @@ export class Hud {
 
     // The two bars, in steps of a fifth of a percent: finer than a pixel.
     const dayPct = Math.round(Math.min(100, (s.time / CFG.daySeconds) * 100) * 5) / 5
-    if (this.changed('day', dayPct)) el.progress.style.width = `${dayPct}%`
+    if (this.changed('day', dayPct)) el.progress.style.transform = `scaleX(${dayPct / 100})`
     if (this.changed('dayNow', Math.round(dayPct))) el.dayMeter.setAttribute('aria-valuenow', String(Math.round(dayPct)))
     const burnPct = Math.round(s.burnout * 5) / 5
-    if (this.changed('burn', burnPct)) el.burn.style.width = `${burnPct}%`
+    if (this.changed('burn', burnPct)) el.burn.style.transform = `scaleX(${burnPct / 100})`
     if (this.changed('burnNow', Math.round(s.burnout))) el.burnMeter.setAttribute('aria-valuenow', String(Math.round(s.burnout)))
     if (this.changed('burnHigh', s.burnout >= 70)) el.burnMeter.classList.toggle('high', s.burnout >= 70)
 
@@ -380,9 +381,14 @@ export class Hud {
       })
     }
 
-    // Never wider than five figures, so the score cannot push its neighbours about.
+    // The score climbs with every metre, so it is rewritten ten times a second,
+    // not sixty. Never wider than five figures, so it cannot push its neighbours about.
+    this.scoreIn -= dt
     const score = Math.floor(s.score)
-    if (this.changed('score', score)) el.score.textContent = score < 100000 ? String(score) : `${Math.floor(score / 1000)}k`
+    if (this.scoreIn <= 0 && this.changed('score', score)) {
+      this.scoreIn = 0.1
+      el.score.textContent = score < 100000 ? String(score) : `${Math.floor(score / 1000)}k`
+    }
     const mult = comboMultiplier(s)
     if (this.changed('combo', mult)) {
       el.combo.hidden = mult < 2

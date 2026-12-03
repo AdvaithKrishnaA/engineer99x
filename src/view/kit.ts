@@ -4,6 +4,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** Shared building blocks: cached materials and geometry, textures, and baking. */
 
 /**
+ * Make something the first time it is asked for and hand back the same one
+ * after that. Obstacles come and go all game; anything they can share (a
+ * texture, a material that never changes) is made once instead of per obstacle.
+ */
+export function once<T>(make: () => T): () => T {
+  let made: T | undefined
+  return () => (made ??= make())
+}
+
+/**
  * Cel shading: light falls on every surface in three flat bands instead of a
  * smooth gradient. This one texture is what makes the whole game read as a cartoon.
  */
@@ -112,15 +122,6 @@ export const geo = {
   tube: (top: number, bottom: number, h: number, seg = 28) => cached(`o${top},${bottom},${h},${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg, 1, true)),
 }
 
-/**
- * Make something the first time it is asked for and hand back the same one
- * after that. Obstacles come and go all game; anything they can share (a
- * texture, a material that never changes) is made once instead of per obstacle.
- */
-export function once<T>(make: () => T): () => T {
-  let made: T | undefined
-  return () => (made ??= make())
-}
 
 export function part(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(g, m)
@@ -137,9 +138,23 @@ export function group(children: THREE.Object3D[], x = 0, y = 0, z = 0): THREE.Gr
   return g
 }
 
+/** The one material every plainly coloured part of the scenery shares: each part's colour travels with its corners. */
+const painted = once(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: bands }))
+
+/** Is this an ordinary flat-coloured material, with nothing but its colour to tell it from another? */
+function plain(material: THREE.Material): material is THREE.MeshToonMaterial {
+  const m = material as THREE.MeshToonMaterial
+  return m.isMeshToonMaterial === true && !m.map && !m.transparent && m.emissiveIntensity === 0
+}
+
 /**
- * Collapse a static model into one mesh per material. Scenery is built from
- * dozens of small parts; baked, each prop costs a handful of draw calls.
+ * Collapse a static model into as few meshes as it can be drawn with. Scenery
+ * is built from dozens of small parts in a handful of colours. Everything plainly
+ * coloured becomes a single mesh, with each part's colour written onto its
+ * corners; only what needs a material of its own (a glowing screen, glass)
+ * stays separate. A desk with two people at it goes from a dozen draw calls to
+ * two or three, and it is drawn twice a frame: once for the picture, once for
+ * the shadows.
  */
 export function bake(src: THREE.Object3D, castShadow = true): THREE.Group {
   src.updateMatrixWorld(true)
@@ -150,9 +165,18 @@ export function bake(src: THREE.Object3D, castShadow = true): THREE.Group {
     if (!m.isMesh) return
     const g = m.geometry.clone()
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld))
-    const list = byMaterial.get(m.material as THREE.Material) ?? []
+    let material = m.material as THREE.Material
+    if (plain(material)) {
+      const { r, g: green, b } = material.color
+      const n = g.attributes.position.count
+      const colours = new Float32Array(n * 3)
+      for (let k = 0; k < n; k++) colours.set([r, green, b], k * 3)
+      g.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+      material = painted()
+    }
+    const list = byMaterial.get(material) ?? []
     list.push(g)
-    byMaterial.set(m.material as THREE.Material, list)
+    byMaterial.set(material, list)
   })
   const out = new THREE.Group()
   for (const [material, parts] of byMaterial) {

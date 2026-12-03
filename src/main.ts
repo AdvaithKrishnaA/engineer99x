@@ -127,9 +127,11 @@ function reveal(): void {
 }
 
 function frame(now: number): void {
-  const dt = Math.min(0.05, (now - last) / 1000)
+  const elapsed = (now - last) / 1000
+  const dt = Math.min(0.05, elapsed)
   last = now
   const live = !paused && hud.screen === null
+  if (live) view.pace(elapsed)
 
   if (live) {
     acc += dt

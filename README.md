@@ -105,7 +105,7 @@ tests/             rules, the stack, the team, and whole simulated weeks
 storyboard/        the original storyboard and the Python that draws it
 ```
 
-Four things worth knowing before changing anything:
+Five things worth knowing before changing anything:
 
 - **Tuning lives in one file.** `src/sim/config.ts` holds every number: speeds,
   burnout costs, how often asks arrive, what each day is made of.
@@ -116,11 +116,30 @@ Four things worth knowing before changing anything:
   their geometry, textures and unchanging materials are made once (`geo` and
   `once` in `src/view/kit.ts`). A material one obstacle animates by itself is
   marked `own` and disposed of with it.
+- **Drawing is the cost, not the rules.** A frame of game logic takes about a
+  tenth of a millisecond; nearly all the time goes on drawing. So: scenery is
+  baked into as few meshes as possible (`bake` in `src/view/kit.ts`), distant
+  obstacles skip their outlines, the glow is worked out at half size, and the
+  scene is drawn less sharply by itself if frames stay slow (`View.pace`). The HUD
+  only animates `transform` and `opacity`, which never repaint the page.
 - **Nothing is downloaded.** Characters, furniture, textures, the pictures in the
   instructions, the sound effects and the music are all generated in code.
 
 `DESIGN.md` has the design, the decisions made while playtesting, and what from the
 storyboard was left out.
+
+### If the folder lives in iCloud Drive
+
+macOS can evict files from a synced Documents folder to save space, and
+`node_modules` is thousands of them: the dev server then hangs on start while
+they are fetched back one by one. Keep the dependencies out of sync by installing
+them into a folder iCloud ignores:
+
+```bash
+npm ci && mv node_modules node_modules.nosync && ln -s node_modules.nosync node_modules
+```
+
+After that use `npm install`, not `npm ci`, which would replace the link.
 
 ## Deploying
 
