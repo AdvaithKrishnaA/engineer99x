@@ -156,4 +156,11 @@
   .toast {
     animation: none;
   }
+  /* The warning rings stay lit instead of pulsing. */
+  .gauge.high::before,
+  .chip.tasks.heavy::after,
+  .pad.no.urgent::after {
+    animation: none;
+    opacity: 0.8;
+  }
 }

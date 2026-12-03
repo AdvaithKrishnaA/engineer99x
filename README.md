@@ -110,7 +110,9 @@ Five things worth knowing before changing anything:
 - **Tuning lives in one file.** `src/sim/config.ts` holds every number: speeds,
   burnout costs, how often asks arrive, what each day is made of.
 - **The sim is deterministic.** It steps at a fixed 1/120 s from a seeded random
-  generator, which is what makes the tests and `?seed` possible. Balance is checked
+  generator, which is what makes the tests and `?seed` possible. The loop in
+  `src/main.ts` rounds each frame to whole steps where it can, and the view draws
+  the leftover fraction ahead, so the corridor never judders between steps. Balance is checked
   by having the bot play many weeks (`tests/week.test.ts`).
 - **Obstacles share everything they can.** Hundreds come and go in a week, so
   their geometry, textures and unchanging materials are made once (`geo` and
@@ -118,8 +120,8 @@ Five things worth knowing before changing anything:
   marked `own` and disposed of with it.
 - **Drawing is the cost, not the rules.** A frame of game logic takes about a
   tenth of a millisecond; nearly all the time goes on drawing. So: scenery is
-  baked into as few meshes as possible (`bake` in `src/view/kit.ts`), distant
-  obstacles skip their outlines, the glow is worked out at half size, and the
+  baked into as few meshes as possible (`bake` in `src/view/kit.ts`), the back
+  row is built with fewer triangles (`distant`), far obstacles skip their outlines, the glow is worked out at half size, and the
   scene is drawn less sharply by itself if frames stay slow (`View.pace`). The HUD
   only animates `transform` and `opacity`, which never repaint the page.
 - **Nothing is downloaded.** Characters, furniture, textures, the pictures in the

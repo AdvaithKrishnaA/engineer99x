@@ -130,15 +130,6 @@ kbd {
   background: radial-gradient(ellipse at center, transparent 45%, var(--bad-fill) 130%);
 }
 
-#flash.hit {
-  animation: flash 0.45s ease-out;
-}
-
-@keyframes flash {
-  from {
-    opacity: 0.9;
-  }
-}
 
 /* ---------- icon buttons: pause and mute ---------- */
 

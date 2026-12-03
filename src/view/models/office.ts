@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bake, geo, group, hash, mat, metal, part } from '../kit'
+import { bake, distant, geo, group, hash, mat, metal, part } from '../kit'
 import { PALETTE } from '../palette'
 import { sit } from '../rig'
 import { coworker } from './people'
@@ -151,7 +151,8 @@ export function makeScenery(seed: number): { near: THREE.Group; far: THREE.Group
   const nearKinds = [() => plants(seed), () => whiteboard(seed), () => cooler(), () => printer(), () => plants(seed + 2), () => whiteboard(seed + 4)]
   const farKinds = [() => deskPod(seed), () => deskPod(seed + 20), () => lounge(seed), () => bookshelf(seed), () => meetingPod(seed), () => deskPod(seed + 40)]
   const near = bake(nearKinds[Math.floor(hash(seed * 3 + 1) * nearKinds.length)]())
-  const far = bake(farKinds[Math.floor(hash(seed * 5 + 2) * farKinds.length)]())
+  // The back row sits ten metres from the track and is never seen close up.
+  const far = bake(distant(() => farKinds[Math.floor(hash(seed * 5 + 2) * farKinds.length)]()))
   return { near, far }
 }
 

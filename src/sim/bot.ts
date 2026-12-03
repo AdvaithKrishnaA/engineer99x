@@ -1,6 +1,6 @@
 import { CFG } from './config'
 import { arrivalLane, bestLane } from './roadmap'
-import type { Command, State } from './types'
+import type { Command, Entity, State } from './types'
 
 /**
  * A competent player in a few lines: follow the roadmap, put the right person
@@ -16,9 +16,10 @@ export function botCommands(s: State): Command[] {
   if (want !== s.lane && settled) out.push(want < s.lane ? 'left' : 'right')
 
   const lane = out.length ? s.lane + (out[0] === 'left' ? -1 : 1) : s.lane
-  const ahead = s.entities
-    .filter((e) => !e.resolved && arrivalLane(e) === lane && e.z > 0)
-    .sort((a, b) => a.z - b.z)[0]
+  let ahead: Entity | undefined
+  for (const e of s.entities) {
+    if (!e.resolved && e.z > 0 && arrivalLane(e) === lane && (!ahead || e.z < ahead.z)) ahead = e
+  }
   if (ahead) {
     const eta = ahead.z / s.speed
     if (ahead.kind === 'chair' && eta < 0.3 && !s.airborne) out.push('jump')

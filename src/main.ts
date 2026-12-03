@@ -87,7 +87,8 @@ const hud = new Hud({
 function begin(): void {
   paused = false
   endIn = -1
-  acc = 0
+  // Half a step in hand, so timing noise cannot tip a frame into one step too many or too few.
+  acc = STEP / 2
   if (state.phase !== 'dayEnd') {
     dayIn = -1
     hud.hideDay()
@@ -106,7 +107,13 @@ bindInput(canvas, document.getElementById('swap')!, document.getElementById('no'
   pause: () => document.getElementById('pause')!.click(),
 })
 
-window.addEventListener('resize', () => view.resize())
+// Dragging a window edge fires a stream of these, and each resize rebuilds every
+// drawing buffer: wait until the size has settled.
+let resizing = 0
+window.addEventListener('resize', () => {
+  clearTimeout(resizing)
+  resizing = window.setTimeout(() => view.resize(), 120)
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) document.getElementById('pause')!.click()
   sound.suspend(document.hidden)
@@ -128,8 +135,17 @@ function reveal(): void {
 
 function frame(now: number): void {
   const elapsed = (now - last) / 1000
-  const dt = Math.min(0.05, elapsed)
+  // Below ten frames a second the game slows down rather than skip ahead. Above
+  // that it keeps real time, however uneven the frames are.
+  let dt = Math.min(0.1, elapsed)
   last = now
+  // The rules run in fixed steps of 1/120 s and screens refresh at 60 or 120 Hz,
+  // so a frame should be a whole number of steps. Left alone, a fraction of a
+  // millisecond of timer noise makes one frame take one step and the next three,
+  // and the corridor visibly judders at a perfect frame rate. A frame that is
+  // within a sliver of a whole number of steps is treated as exactly that.
+  const whole = Math.round(dt / STEP)
+  if (whole > 0 && Math.abs(dt - whole * STEP) < STEP * 0.15) dt = whole * STEP
   const live = !paused && hud.screen === null
   if (live) view.pace(elapsed)
 
@@ -177,12 +193,18 @@ function frame(now: number): void {
     }
   }
 
-  view.sync(state, dt, live || endIn > 0)
-  hud.sync(state, dt)
-  // Behind a menu nothing moves, so the scene is redrawn only a few times a second.
-  // That keeps laptops cool and batteries full while the game sits on its title screen.
+  // Behind a menu nothing moves, so the scene is updated and redrawn only a few
+  // times a second. That keeps laptops cool and batteries full while the game
+  // sits on its title screen.
   const idle = !live && endIn <= 0
-  if (!idle || frames++ % 8 === 0) view.render()
+  if (!idle || frames++ % 8 === 0) {
+    // What is left in `acc` is time the rules have not caught up with yet. The
+    // view draws that far ahead, so the corridor glides even when a frame is not
+    // a whole number of steps (a busy moment, or a screen that is not 60 or 120 Hz).
+    view.sync(state, dt, live || endIn > 0, live ? acc : 0)
+    hud.sync(state, dt)
+    view.render()
+  }
   if (!shown) reveal()
   requestAnimationFrame(frame)
 }

@@ -17,6 +17,8 @@ import { takePortraits } from './portraits'
 import { HIP, air, run, slide, stand, talk, type Pose, type Rig } from './rig'
 
 const LANE = CFG.laneWidth
+/** An obstacle this far behind the team (in metres ahead, so negative) is behind the camera. */
+const PASSED = -10.5
 /** Obstacles nearer than this many metres are drawn with their ink outline. */
 const OUTLINE_WITHIN = 42
 /** Frames slower than this (under 48 a second), for a while, mean the device is struggling. */
@@ -140,6 +142,7 @@ export class View {
   private trial = 0
   private avgBefore = 0
   private qualityBefore = 1
+  private misses = 0
 
   constructor(canvas: HTMLCanvasElement) {
     // Phones skip bloom and tone mapping, which cost too much there. Everything
@@ -233,7 +236,8 @@ export class View {
       // copy of it. On a dense screen two samples per pixel smooth edges as well as
       // four do on an ordinary one.
       const samples = window.devicePixelRatio > 1.5 ? 2 : 4
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })
+      // Nothing reads this buffer's depth afterwards, so it is not copied out each frame.
+      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false })
       this.composer = new EffectComposer(this.renderer, target)
       this.composer.addPass(new RenderPass(this.scene, this.camera))
       // Only light sources glow: lamps and screens are pushed well past white, and
@@ -245,7 +249,12 @@ export class View {
       const fullSize = bloom.setSize.bind(bloom)
       bloom.setSize = (w, h) => fullSize(w / 2, h / 2)
       this.composer.addPass(bloom)
-      this.composer.addPass(new OutputPass())
+      // The last pass draws to the screen. Left to swap buffers as passes do by
+      // default, it would make the scene alternate between two full-size buffers,
+      // and the second one (well over a hundred megabytes) would exist for nothing.
+      const out = new OutputPass()
+      out.needsSwap = false
+      this.composer.addPass(out)
     }
 
     this.resize()
@@ -666,17 +675,25 @@ export class View {
     return { pose, sliding, y, extraX }
   }
 
-  sync(s: State, dt: number, animate: boolean): void {
+  /**
+   * Bring the scene up to date with the game. `ahead` is how many seconds of
+   * play the rules have not stepped through yet; the corridor and everything in
+   * it are drawn that much further on, so they glide between steps.
+   */
+  sync(s: State, dt: number, animate: boolean, ahead = 0): void {
     if (animate) this.clock += dt
     const t = this.clock
     // Between days the squad keeps running down an empty corridor while the light changes.
     const running = s.phase === 'running' || s.phase === 'dayEnd'
     if (animate && s.phase === 'dayEnd') this.coast += s.speed * dt
-    const travel = s.distance + this.coast
+    const lead = animate && s.phase === 'running' ? s.speed * ahead : 0
+    const travel = s.distance + this.coast + lead
     if (animate && running) this.stride += dt * (8.5 + s.speed * 0.45)
 
     // --- the squad
-    this.history.push({ t, y: s.y, vy: s.vy, slide: s.sliding > 0 })
+    // Only while time is moving: held on a menu, the same moment would be recorded
+    // sixty times a second and never trimmed.
+    if (animate || this.history.length === 0) this.history.push({ t, y: s.y, vy: s.vy, slide: s.sliding > 0 })
     while (this.history.length > 2 && this.history[1].t < t - 0.5) this.history.shift()
     /** What the lead was doing this long ago. */
     const ago = (delay: number) => this.history.find((h) => h.t >= t - delay) ?? this.history[this.history.length - 1]
@@ -833,7 +850,10 @@ export class View {
         p.model.rigs.forEach((r, i) => r.blend(scared ? { ...stand(), shLx: 2.7, shRx: 2.7, shLz: -0.4, shRz: 0.4, headRy: 0 } : talk(t, e.id + i * 2), 12, dt))
       }
       if (p.fx !== '') this.stepFx(p, dt)
-      o.position.set(e.x * LANE + p.off.x, p.off.y, -e.z + p.off.z)
+      o.position.set(e.x * LANE + p.off.x, p.off.y, lead - e.z + p.off.z)
+      // Once it is behind the camera it is out of the picture, but it would
+      // still be drawn into the shadow map until the rules let go of it.
+      if (e.z < PASSED && o.visible) o.visible = false
     }
     for (const [id, p] of this.props) {
       if (!alive.has(id)) {
@@ -930,9 +950,16 @@ export class View {
       this.trial -= frame
       if (this.trial > 0) return
       if (this.frameAvg > this.avgBefore * 0.9) {
-        this.quality = this.qualityBefore
-        this.adapting = false
-        this.resize()
+        // No faster. A screen only shows whole refresh intervals, so one step can
+        // cut the work and still not show: a second is tried before concluding that
+        // sharpness is not what is holding the game back.
+        if (++this.misses >= 2 || this.quality <= MIN_QUALITY) {
+          this.quality = this.qualityBefore
+          this.adapting = false
+          this.resize()
+        }
+      } else {
+        this.misses = 0
       }
       this.slowFor = 0
       return
@@ -940,8 +967,11 @@ export class View {
 
     this.slowFor = this.frameAvg > SLOW_FRAME ? this.slowFor + frame : 0
     if (this.slowFor < 1.5 || this.quality <= MIN_QUALITY) return
-    this.avgBefore = this.frameAvg
-    this.qualityBefore = this.quality
+    // While a step is still unproven, remember where sharpness stood before it.
+    if (this.misses === 0) {
+      this.avgBefore = this.frameAvg
+      this.qualityBefore = this.quality
+    }
     this.quality = Math.max(MIN_QUALITY, this.quality * 0.8)
     this.slowFor = 0
     this.settle = 0.5

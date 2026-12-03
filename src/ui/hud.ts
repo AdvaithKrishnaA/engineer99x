@@ -7,6 +7,17 @@ import { summarise } from './summary'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const touch = window.matchMedia('(pointer: coarse)').matches
+/** Kept up to date by the browser, so nothing has to measure the window while playing. */
+const narrow = window.matchMedia('(max-width: 559px)')
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+/**
+ * Play a short one-off animation. Unlike re-adding a CSS class, this needs no
+ * forced re-layout in the middle of a frame to make it start again.
+ */
+function play(el: HTMLElement, frames: Keyframe[], ms: number): void {
+  if (!calm.matches) el.animate(frames, { duration: ms, easing: 'ease-out' })
+}
 
 const TIPS: Record<Kind, string> = {
   chair: touch ? 'Chair ahead. Swipe up to jump.' : 'Chair ahead. Jump with ↑.',
@@ -47,6 +58,7 @@ export class Hud {
     dayMeter: $('dayMeter'),
     burn: $('burn'),
     burnMeter: $('burnMeter'),
+    burnGauge: $('burnMeter').parentElement!,
     dayLabel: $('dayLabel'),
     dayTime: $('dayTime'),
     score: $('score'),
@@ -89,8 +101,10 @@ export class Hud {
     if (screen === null) (document.activeElement as HTMLElement | null)?.blur()
     else this.mainButton()?.focus({ preventScroll: true })
     if (screen === 'end' && s) this.fillEnd(s, best)
-    if (screen !== null && screen !== 'paused') this.dayCard.hidden = true
-    if (screen !== null) {
+    // A pause leaves the day card and any ask as they are (the stylesheet hides
+    // them behind the menu), so resuming finds them where they were.
+    if (screen !== null && screen !== 'paused') {
+      this.dayCard.hidden = true
       this.ask.hidden = true
       this.no.classList.remove('urgent')
     }
@@ -279,9 +293,7 @@ export class Hud {
           break
         case 'hit':
           this.toast(`${HIT[e.kind]}  +${e.amount}`, 'bad')
-          this.flash.classList.remove('hit')
-          void this.flash.offsetWidth
-          this.flash.classList.add('hit')
+          play(this.flash, [{ opacity: 0.9 }, { opacity: 0 }], 450)
           break
         case 'pickup':
           this.toast(e.kind === 'chai' ? 'Chai' : '+1 No', 'good')
@@ -321,10 +333,7 @@ export class Hud {
           break
         case 'combo': {
           this.toast(`Combo x${e.mult}`, 'loud')
-          const chip = $('combo')
-          chip.classList.remove('pulse')
-          void chip.offsetWidth
-          chip.classList.add('pulse')
+          play(this.el.combo, [{ transform: 'scale(1.7)' }, { transform: 'none' }], 350)
           break
         }
         case 'cut':
@@ -362,15 +371,18 @@ export class Hud {
     // The two bars, in steps of a fifth of a percent: finer than a pixel.
     const dayPct = Math.round(Math.min(100, (s.time / CFG.daySeconds) * 100) * 5) / 5
     if (this.changed('day', dayPct)) el.progress.style.transform = `scaleX(${dayPct / 100})`
-    if (this.changed('dayNow', Math.round(dayPct))) el.dayMeter.setAttribute('aria-valuenow', String(Math.round(dayPct)))
+    // Screen readers are told in steps of five, not on every small move.
+    const dayNow = Math.round(dayPct / 5) * 5
+    if (this.changed('dayNow', dayNow)) el.dayMeter.setAttribute('aria-valuenow', String(dayNow))
     const burnPct = Math.round(s.burnout * 5) / 5
     if (this.changed('burn', burnPct)) el.burn.style.transform = `scaleX(${burnPct / 100})`
-    if (this.changed('burnNow', Math.round(s.burnout))) el.burnMeter.setAttribute('aria-valuenow', String(Math.round(s.burnout)))
-    if (this.changed('burnHigh', s.burnout >= 70)) el.burnMeter.classList.toggle('high', s.burnout >= 70)
+    const burnNow = Math.round(s.burnout / 5) * 5
+    if (this.changed('burnNow', burnNow)) el.burnMeter.setAttribute('aria-valuenow', String(burnNow))
+    if (this.changed('burnHigh', s.burnout >= 70)) el.burnGauge.classList.toggle('high', s.burnout >= 70)
 
     // The gauges are narrow on phones, so the day shortens to fit under its bar.
     const day = DAYS[s.day - 1].name
-    const label = `${s.week > 1 ? `W${s.week} ` : ''}${window.innerWidth < 560 ? day.slice(0, 3) : day}`
+    const label = `${s.week > 1 ? `W${s.week} ` : ''}${narrow.matches ? day.slice(0, 3) : day}`
     if (this.changed('dayLabel', label)) el.dayLabel.textContent = label
     const left = Math.floor(Math.max(0, CFG.daySeconds - s.time))
     if (this.changed('clock', left)) el.dayTime.textContent = ` \u00B7 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`

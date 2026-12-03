@@ -64,6 +64,8 @@ export class Env {
   private hemi = new THREE.HemisphereLight(0xffffff, 0xe8e8ee, 1.5)
   private sun: THREE.DirectionalLight
   private bars!: THREE.MeshBasicMaterial
+  private barsMesh!: THREE.Mesh
+  private tint = new THREE.Color()
   private walls: THREE.MeshBasicMaterial[] = []
   private cities: THREE.MeshBasicMaterial[] = []
   private ceiling!: THREE.MeshBasicMaterial
@@ -77,7 +79,6 @@ export class Env {
     // The generator's own working buffers are not needed once the map is made.
     pmrem.dispose()
     scene.environmentIntensity = 0.25
-    pmrem.dispose()
     scene.fog = new THREE.Fog(PALETTE.sky, 62, 150)
 
     scene.add(this.hemi)
@@ -176,7 +177,8 @@ export class Env {
     light.repeat.set(1, LEN / 9)
     this.scrollY.push({ tex: light, per: 9 })
     this.bars = new THREE.MeshBasicMaterial({ map: light, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
-    this.flat(18, 0.022, this.bars, -WALL_X + 9).receiveShadow = false
+    this.barsMesh = this.flat(18, 0.022, this.bars, -WALL_X + 9)
+    this.barsMesh.receiveShadow = false
   }
 
   private buildWalls(): void {
@@ -235,7 +237,9 @@ export class Env {
       const near = wall()
       near.repeat.set(LEN / 9, 1)
       this.scrollX.push({ tex: near, per: side < 0 ? 9 : -9 })
-      const wallMat = new THREE.MeshBasicMaterial({ map: near, transparent: true, alphaTest: 0.5 })
+      // Cut out by alpha test alone: marking it transparent as well would put the
+      // walls in the sorted, blended list for no visible difference.
+      const wallMat = new THREE.MeshBasicMaterial({ map: near, alphaTest: 0.5 })
       this.walls.push(wallMat)
       const m = new THREE.Mesh(new THREE.PlaneGeometry(LEN, CEILING), wallMat)
       m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2
@@ -292,9 +296,11 @@ export class Env {
         p.position.set(x, CEILING - 0.4, 0)
         beam.add(p)
       }
-      beam.traverse((o) => (o.castShadow = false))
-      this.scene.add(beam)
-      this.items.push({ obj: beam, at: i * 13, span: 130 })
+      // One beam and its two lamps become two meshes instead of five.
+      const baked = bake(beam, false)
+      for (const m of baked.children) m.receiveShadow = false
+      this.scene.add(baked)
+      this.items.push({ obj: baked, at: i * 13, span: 130 })
     }
   }
 
@@ -341,7 +347,7 @@ export class Env {
 
   private fade(k: number): void {
     const m = this.mood
-    const tmp = new THREE.Color()
+    const tmp = this.tint
     this.sky.lerp(tmp.set(m.sky), k)
     ;(this.scene.fog as THREE.Fog).color.copy(this.sky)
     this.hemi.color.lerp(tmp.set(m.hemiSky), k)
@@ -350,6 +356,8 @@ export class Env {
     this.sun.color.lerp(tmp.set(m.sun), k)
     this.sun.intensity += (m.sunPower - this.sun.intensity) * k
     this.bars.opacity += (m.bars - this.bars.opacity) * k
+    // Faded out, the sunlight plane would still be drawn across the whole floor.
+    this.barsMesh.visible = this.bars.opacity > 0.004
     for (const w of this.walls) w.color.lerp(tmp.set(m.wall), k)
     for (const c of this.cities) c.color.lerp(tmp.set(m.city), k)
     this.ceiling.color.lerp(tmp.set(m.ceiling), k)
@@ -365,14 +373,17 @@ export class Env {
       if (ahead < -20) ahead += it.span
       it.obj.position.z = -ahead
     }
-    // Dust in the sunlight drifts past at a fraction of running speed.
-    const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute
-    for (let i = 0; i < a.count; i++) {
-      let z = a.getZ(i) + speed * 0.3 * dt
-      if (z > 8) z -= 80
-      a.setZ(i, z)
-      a.setY(i, a.getY(i) + Math.sin(t * 0.7 + i) * 0.002)
+    // Dust in the sunlight drifts past at a fraction of running speed. While the
+    // game is held still, so is the dust, and nothing is sent to the GPU.
+    if (dt > 0) {
+      const a = this.motes.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let i = 0; i < a.count; i++) {
+        let z = a.getZ(i) + speed * 0.3 * dt
+        if (z > 8) z -= 80
+        a.setZ(i, z)
+        a.setY(i, a.getY(i) + Math.sin(t * 0.7 + i) * 0.12 * dt)
+      }
+      a.needsUpdate = true
     }
-    a.needsUpdate = true
   }
 }

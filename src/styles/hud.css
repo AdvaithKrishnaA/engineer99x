@@ -83,7 +83,7 @@
  * the 3D scene, sixty times a second for as long as the warning lasted, and the
  * warnings last longest exactly when the stack is heavy and burnout is high.
  */
-.gauge:has(.meter.burn.high)::before,
+.gauge.high::before,
 .chip.tasks.heavy::after,
 .pad.no.urgent::after {
   content: '';
@@ -102,8 +102,16 @@
   }
 }
 
+/* Behind a menu nothing in the HUD moves, so a paused or finished game lets the
+   device rest instead of pulsing a warning nobody can see. */
+.menu #hud *,
+.menu #hud *::before,
+.menu #hud *::after {
+  animation-play-state: paused;
+}
+
 /* Burnout at 70 or more: a ring around the bar. */
-.gauge:has(.meter.burn.high)::before {
+.gauge.high::before {
   bottom: auto;
   height: 14px;
   border-radius: var(--r-pill);
@@ -208,8 +216,15 @@
   position: relative;
 }
 
+/* The number changes ten times a second. Fixing its box and containing it means
+   each change is laid out and painted inside that box and nowhere else. */
 .chip.score b {
+  display: block;
   width: 5ch;
+  height: 18px;
+  line-height: 18px;
+  overflow: hidden;
+  contain: strict;
 }
 
 /* The combo tag hangs off the corner of the score rather than widening it. */
@@ -227,16 +242,6 @@
   border: var(--line) solid var(--ink);
   border-radius: var(--r-sm);
   padding: 0 var(--s1);
-}
-
-.chip.score i.pulse {
-  animation: pulse 0.35s ease-out;
-}
-
-@keyframes pulse {
-  from {
-    transform: scale(1.7);
-  }
 }
 
 /* The other two wear the colour of the button on their side of the screen. */
@@ -509,7 +514,7 @@
   justify-content: center;
   gap: var(--s1);
   box-shadow: var(--lift-sm);
-  transition: transform 0.06s, box-shadow 0.06s;
+  transition: transform 0.06s;
 }
 
 .pad:active,

@@ -173,7 +173,8 @@ export class Guide {
     if (this.at === STEPS.length - 1 && was !== this.at && !this.seen) {
       // Start has just appeared where Next was. Hold it for a moment.
       this.armedAt = performance.now() + 550
-      setTimeout(() => this.render(), 560)
+      // Only the button needs to change when the moment is up, not the whole step.
+      setTimeout(() => (this.start.disabled = !this.ready), 560)
     }
     this.render()
     // Keep keyboard focus on the main button of whichever view is showing.

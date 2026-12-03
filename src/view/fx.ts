@@ -27,7 +27,8 @@ export class Bits {
     const mesh = new THREE.Mesh(this.geo, mat(color))
     mesh.position.copy(pos)
     mesh.scale.copy(size)
-    mesh.castShadow = gravity > 5
+    // A drop of sweat is too small for its shadow to be seen, and every shadow is a second draw.
+    mesh.castShadow = gravity > 5 && size.x >= 0.09
     this.scene.add(mesh)
     this.pool.push({ mesh, vel: vel.clone(), spin: new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4), size: size.clone(), life: 0, ttl, gravity })
   }

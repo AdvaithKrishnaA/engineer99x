@@ -106,15 +106,37 @@ function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   return g as T
 }
 
+/** Set while far-off scenery is being built. See `distant`. */
+let coarse = false
+
+/**
+ * Build something that will only ever be seen from across the room. Round
+ * shapes made inside get about a quarter of the usual triangles: a head ten
+ * metres away is a few pixels across, and the people at the far desks were most
+ * of the triangles in every frame.
+ */
+export function distant<T>(make: () => T): T {
+  coarse = true
+  try {
+    return make()
+  } finally {
+    coarse = false
+  }
+}
+
+/** Fewer sides on a round shape while building distant scenery, never fewer than eight. */
+const sides = (n: number) => (coarse ? Math.max(8, Math.round(n * 0.55)) : n)
+const lod = () => (coarse ? 'far' : '')
+
 export const geo = {
   box: (w: number, h: number, d: number) => cached(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
-  ball: (r: number) => cached(`s${r}`, () => new THREE.SphereGeometry(r, 18, 14)),
-  cyl: (top: number, bottom: number, h: number, seg = 16) => cached(`c${top},${bottom},${h},${seg}`, () => new THREE.CylinderGeometry(top, bottom, h, seg)),
-  capsule: (r: number, len: number) => cached(`p${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 5, 12)),
-  cone: (r: number, h: number, seg = 14) => cached(`k${r},${h},${seg}`, () => new THREE.ConeGeometry(r, h, seg)),
+  ball: (r: number) => cached(`s${r}${lod()}`, () => (coarse ? new THREE.SphereGeometry(r, 10, 7) : new THREE.SphereGeometry(r, 18, 14))),
+  cyl: (top: number, bottom: number, h: number, seg = 16) => cached(`c${top},${bottom},${h},${sides(seg)}`, () => new THREE.CylinderGeometry(top, bottom, h, sides(seg))),
+  capsule: (r: number, len: number) => cached(`p${r},${len}${lod()}`, () => (coarse ? new THREE.CapsuleGeometry(r, len, 3, 8) : new THREE.CapsuleGeometry(r, len, 5, 12))),
+  cone: (r: number, h: number, seg = 14) => cached(`k${r},${h},${sides(seg)}`, () => new THREE.ConeGeometry(r, h, sides(seg))),
   /** The top of a sphere, for hair and domes. `cover` is how far down it reaches (0 to 1). */
-  cap: (r: number, cover: number) => cached(`h${r},${cover}`, () => new THREE.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, Math.PI * cover)),
-  torus: (r: number, tube: number, arc = Math.PI * 2) => cached(`t${r},${tube},${arc}`, () => new THREE.TorusGeometry(r, tube, 8, 22, arc)),
+  cap: (r: number, cover: number) => cached(`h${r},${cover}${lod()}`, () => (coarse ? new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI * cover) : new THREE.SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, Math.PI * cover))),
+  torus: (r: number, tube: number, arc = Math.PI * 2) => cached(`t${r},${tube},${arc}${lod()}`, () => (coarse ? new THREE.TorusGeometry(r, tube, 6, 12, arc) : new THREE.TorusGeometry(r, tube, 8, 22, arc))),
   plane: (w: number, h: number) => cached(`q${w},${h}`, () => new THREE.PlaneGeometry(w, h)),
   disc: (r: number, seg = 28) => cached(`d${r},${seg}`, () => new THREE.CircleGeometry(r, seg)),
   ring: (inner: number, outer: number, seg = 48) => cached(`r${inner},${outer},${seg}`, () => new THREE.RingGeometry(inner, outer, seg)),
@@ -184,7 +206,8 @@ export function bake(src: THREE.Object3D, castShadow = true): THREE.Group {
     // which makes the merged mesh several times smaller for the same picture.
     const list = parts.every((g) => g.index) ? parts : parts.map((g) => (g.index ? g.toNonIndexed() : g))
     const mesh = new THREE.Mesh(mergeGeometries(list), material)
-    mesh.castShadow = castShadow
+    // Glass does not throw a solid shadow.
+    mesh.castShadow = castShadow && !material.transparent
     mesh.receiveShadow = true
     out.add(mesh)
   }

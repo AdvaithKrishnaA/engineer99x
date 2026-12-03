@@ -8,6 +8,11 @@ import { recallFlag, rememberFlag } from '../storage'
  * change with the day of the week.
  */
 
+/** How far ahead of the clock the music is queued, in seconds. */
+const LOOKAHEAD = 0.25
+/** The order the arpeggio walks through a chord. */
+const ARP = [0, 1, 2, 1, 0, 2, 1, 2]
+
 type Wave = OscillatorType
 type Mode = 'menu' | 'play' | 'low'
 
@@ -93,10 +98,11 @@ export class Sound {
       const data = this.hiss.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       this.nextAt = ctx.currentTime + 0.1
-      this.timer = window.setInterval(() => this.schedule(), 25)
+      this.timer = window.setInterval(() => this.schedule(), 50)
       this.applyMode()
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
+    // Safari also parks the context as 'interrupted' (a call, another tab's audio).
+    if (this.ctx.state !== 'running') void this.ctx.resume()
   }
 
   setMuted(muted: boolean): void {
@@ -270,15 +276,19 @@ export class Sound {
 
   // ------------------------------------------------------------------ music
 
-  /** Queue up the next few sixteenth-notes. Runs every 25ms, a little ahead of the clock. */
+  /** Queue up the next few sixteenth-notes. Runs every 50ms, a little ahead of the clock. */
   private schedule(): void {
     const ctx = this.ctx
     if (!ctx || ctx.state !== 'running') return
     const sixteenth = 60 / this.bpm / 4
     // Coming back from a long pause: do not try to catch up.
     if (this.nextAt < ctx.currentTime - 0.2) this.nextAt = ctx.currentTime + 0.05
-    while (this.nextAt < ctx.currentTime + 0.12) {
-      this.playStep(this.step, this.nextAt - ctx.currentTime, sixteenth)
+    // A quarter of a second ahead, so a busy moment on the main thread does not
+    // leave the music waiting for it.
+    while (this.nextAt < ctx.currentTime + LOOKAHEAD) {
+      // A note whose moment has already gone is dropped, not played late in a
+      // burst with the ones after it. Muted, the beat is counted but nothing is made.
+      if (this.nextAt >= ctx.currentTime && !this.muted) this.playStep(this.step, this.nextAt - ctx.currentTime, sixteenth)
       this.step = (this.step + 1) % 64
       this.nextAt += sixteenth
     }
@@ -295,8 +305,7 @@ export class Sound {
 
     // Arpeggio: eighth-notes climbing through the chord.
     if (beat % 2 === 0) {
-      const order = [0, 1, 2, 1, 0, 2, 1, 2]
-      const note = chord[order[(beat / 2) % 8]] + 12 + (beat >= 8 ? 12 : 0)
+      const note = chord[ARP[(beat / 2) % 8]] + 12 + (beat >= 8 ? 12 : 0)
       this.tone(hz(note), len * 1.8, { at, vol: this.tune.arp === 'triangle' ? 0.3 : 0.13, type: this.tune.arp }, this.music)
     }
 
